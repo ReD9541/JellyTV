@@ -1,0 +1,7 @@
+Pictures placed here are built into the app:
+
+  drawable-nodpi/server_icon.png   the icon in the top bar (PNG with a clear background, about 180 px)
+  drawable/ic_launcher.png         the app's icon (512 x 512)
+  drawable/banner.png              the picture on the TV's home screen (640 x 360)
+
+Make the drawable folder yourself if you need it. Skip any you don't want to change.

@@ -1,0 +1,76 @@
+# JellyTV
+
+An Android TV app for your own **Jellyfin** server, and **Jellyseerr** if you use it for requests. Made for a TV remote: ring, OK and Back are all you need.
+
+It has no server of its own and sends nothing to anyone else. It talks to your Jellyfin and Jellyseerr, loads posters from TMDB, and opens trailers on YouTube.
+
+## Install it
+
+You need a TV or box with Google TV or Android TV (Android 8 or newer). `JellyTV.apk` in this folder is ready to install.
+
+**From a computer**
+
+1. On the TV, open Settings, System, About, and press OK on **Android TV OS build** seven times.
+2. In Settings, System, Developer options, turn on **Wireless debugging** and choose **Pair device with pairing code**.
+3. On the computer, with [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) installed, use the addresses and code the TV shows. The pairing address and the connecting address have different ports.
+
+```bash
+adb pair TV_ADDRESS:PAIRING_PORT
+adb connect TV_ADDRESS:PORT
+adb install -r JellyTV.apk
+```
+
+**Without a computer:** install *Send files to TV* on your phone and the TV, send `JellyTV.apk` across, and open it with a file manager. Allow that app to install unknown apps when asked.
+
+## First start
+
+1. **Your server.** If it shows under "On your network", press OK on it. If not, type its address, such as `http://192.168.1.50:8096`. Servers in Docker often don't show up by themselves.
+2. **Jellyseerr** is optional. Without it, the Discover and Requests tabs stay hidden. Use the address that opens it in a browser, which may be a name such as `https://requests.example.com`. If you add it after signing in, go to Settings, Connection, and choose **Sign in to Jellyseerr**.
+3. **Sign in** with your Jellyfin password once, then choose a 4-digit PIN for this TV.
+
+To watch away from home, install Tailscale on the TV and add the server's Tailscale address after the home one, with a space between them.
+
+## Make it yours
+
+Everything is in Settings, on the TV:
+
+| Section | What you can change |
+|---|---|
+| Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
+| Appearance | Two themes (Contract, dark violet; Haruki, cherry blossom by day and night), interface size, motion |
+| Top bar | Which tabs to show |
+| Playback | Skip intro, next episode, skip length, quality away from home |
+| Subtitles and audio | Languages, size and style |
+
+The server's own name is set in Jellyfin: Dashboard, General, Server name.
+
+**Deleting:** the Delete button only shows for accounts that Jellyfin allows to delete media. Change that in Jellyfin: Dashboard, Users, the user, Allow media deletion.
+
+## The remote
+
+| Press | Browsing | Watching |
+|---|---|---|
+| ◀ ▶ | Move | Skip back or forward |
+| ▲ | Up, then the tabs | Show the controls |
+| ▼ | Down | Subtitles and audio |
+| OK | Open or play | Pause, or skip the intro |
+| Hold OK | More options | Speed |
+| Back | Back, then the tabs, then Home | Leave the video |
+
+## Build your own copy (optional)
+
+You don't need this to use the app. It's for building your own name, icon or address into it.
+
+1. Open this folder in Android Studio and let it finish loading.
+2. Fill in `branding/branding.properties` and add pictures as `branding/PICTURES.txt` explains.
+3. Build it:
+
+```bash
+./gradlew assembleRelease
+```
+
+The app is then in `app/build/outputs/apk/release/app-release.apk`. If it refuses to install over the ready-made one, uninstall that first: each computer signs with its own key.
+
+The code is Kotlin with Jetpack Compose and Media3. Themes are in `ui/Theme.kt`, the icons in `ui/Brand.kt`. The fonts Cinzel, Rajdhani and Share Tech Mono are under the SIL Open Font License.
+
+JellyTV isn't made by or connected to the Jellyfin project.
