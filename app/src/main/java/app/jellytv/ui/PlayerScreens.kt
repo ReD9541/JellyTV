@@ -1,5 +1,9 @@
 package app.jellytv.ui
 
+import app.jellytv.data.pickSubtitle
+import app.jellytv.data.resumeAt
+import app.jellytv.data.sameLang
+import app.jellytv.data.subtitleMode
 import app.jellytv.data.SubTrack
 import app.jellytv.data.QUALITIES
 import android.view.KeyEvent as AKey
@@ -169,18 +173,7 @@ fun VideoScreen(s: Screen.Video) {
         val a = show?.let { prefs.forShow("audio", it) } ?: prefs.audio
         if (a != "original") audioIdx = si.audioTracks.firstOrNull { sameLang(it.lang, a) }?.index
         val want = show?.let { prefs.forShow("subs", it) } ?: prefs.subs
-        val tracks = si.subtitleTracks
-        // Full subtitles before forced ones, and plain before the ones for hard of hearing.
-        fun best(l: List<SubTrack>) = l.minByOrNull { (if (it.forced) 4 else 0) + (if (it.label.contains("SDH", true)) 2 else 0) + (if (it.playable) 0 else 1) }
-        val sub = when (want) {
-            "off" -> null
-            "forced" -> {
-                val spoken = si.audioTracks.firstOrNull { it.index == audioIdx } ?: si.audioTracks.firstOrNull()
-                tracks.filter { it.forced }.let { l -> l.firstOrNull { sameLang(it.lang, spoken?.lang) } ?: l.firstOrNull() }
-            }
-            else -> best(tracks.filter { sameLang(it.lang, want) })
-        }
-        subIdx = sub?.index ?: -1
+        subIdx = pickSubtitle(si.subtitleTracks, want, si.audioTracks.firstOrNull { it.index == audioIdx } ?: si.audioTracks.firstOrNull())
     }
 
     suspend fun load(startMs: Long) {
@@ -200,12 +193,7 @@ fun VideoScreen(s: Screen.Video) {
                 if (si.playMethod == "Transcode" && fromFile) si = jf.playbackInfo(s.itemId, startMs, audioIdx, sub!!.index, source, app.quality)
             }
             info = si
-            subMode = when {
-                sub == null -> "off"
-                fromFile && si.playMethod != "Transcode" -> "file"
-                si.subtitleTracks.firstOrNull { it.index == sub.index }?.delivery == "External" -> "side"
-                else -> "burned"
-            }
+            subMode = subtitleMode(sub, fromFile, si)
             val b = MediaItem.Builder().setUri(si.url)
             if (si.url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
             if (subMode == "side") {
@@ -580,21 +568,10 @@ fun VideoScreen(s: Screen.Video) {
     }
 }
 
-/** Where an episode picks up again; one you finished starts over. */
-private fun resumeAt(e: JfItem) = if (e.played) 0L else e.positionMs
-
 /** Languages offered in Settings. In the player you can pick any track there is. */
 val LANGUAGES = listOf("eng" to "English", "jpn" to "Japanese", "spa" to "Spanish", "fra" to "French", "deu" to "German", "ita" to "Italian",
     "por" to "Portuguese", "nld" to "Dutch", "pol" to "Polish", "rus" to "Russian", "tur" to "Turkish", "ara" to "Arabic", "hin" to "Hindi",
     "nep" to "Nepali", "kor" to "Korean", "zho" to "Chinese")
-
-private val SECOND_CODES = mapOf("fre" to "fra", "ger" to "deu", "dut" to "nld", "chi" to "zho", "gre" to "ell", "cze" to "ces", "rum" to "ron", "per" to "fas", "slo" to "slk", "ice" to "isl", "may" to "msa")
-
-/** Jellyfin uses three-letter codes, some languages have two of them, and a few files use the two-letter kind. */
-private fun sameLang(a: String?, b: String?): Boolean {
-    fun norm(l: String?) = l?.lowercase()?.let { x -> runCatching { Locale.forLanguageTag(x).isO3Language }.getOrNull()?.ifEmpty { null } ?: x }?.let { SECOND_CODES[it] ?: it }
-    return a != null && norm(a) == norm(b)
-}
 
 /** A button drawn over the film. The film keeps the remote, and OK presses whichever one looks highlighted. */
 @Composable

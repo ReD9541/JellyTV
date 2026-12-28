@@ -255,14 +255,7 @@ class AppState(ctx: Context) {
     val quality get() = pickedQuality ?: quality(if (atHome) store.homeMbps else store.remoteMbps)
 
     /** Whether the server is on the same network, or on a private one such as a VPN. */
-    val atHome: Boolean get() {
-        val host = runCatching { java.net.URI(jfBase).host }.getOrNull().orEmpty()
-        val ip = host.split(".").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 && host.count { c -> c == '.' } == 3 }
-        val local = if (ip != null) ip[0] == 10 || ip[0] == 127 || (ip[0] == 192 && ip[1] == 168) || (ip[0] == 172 && ip[1] in 16..31) ||
-            (ip[0] == 100 && ip[1] in 64..127)
-        else (host.isNotEmpty() && '.' !in host && ':' !in host) || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".ts.net")
-        return local
-    }
+    val atHome: Boolean get() = isHomeHost(runCatching { java.net.URI(jfBase).host }.getOrNull().orEmpty())
 
     /** Anonymous client, used before anyone is signed in. */
     fun guestJf() = Jellyfin(jfBase!!, store.deviceId)
