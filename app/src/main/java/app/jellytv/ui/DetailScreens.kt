@@ -130,7 +130,7 @@ fun JfDetailScreen(id: String) {
         Backdrop(jf.image(it, "Backdrop", 1080))
         LazyColumn(state = list, contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 32.dp, bottom = 40.dp)) {
             item {
-                Row {
+                Row(Modifier.pageTop()) {
                     val art = when (it.type) {
                         "Movie" -> 160.dp to 240.dp; "Series", "Season" -> 128.dp to 192.dp
                         "Episode", "Video" -> 256.dp to 144.dp; else -> if (music) 190.dp to 190.dp else null
@@ -291,7 +291,7 @@ fun SeerrDetailScreen(type: String, tmdbId: Int) {
         Backdrop(t.backdropUrl)
         LazyColumn(state = list, contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 32.dp, bottom = 40.dp)) {
             item {
-                Row {
+                Row(Modifier.pageTop()) {
                     Box(Modifier.size(160.dp, 240.dp).clip(RoundedCornerShape(14.dp)).background(artBrush())) {
                         t.posterUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     }

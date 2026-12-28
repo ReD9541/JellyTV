@@ -1,5 +1,10 @@
 package app.jellytv.ui
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.foundation.relocation.bringIntoViewResponder
+import androidx.compose.foundation.relocation.BringIntoViewResponder
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -165,6 +170,21 @@ fun Modifier.keepFocus(first: FocusRequester? = null): Modifier {
         }
     }
     return onFocusChanged { has = it.hasFocus }.focusRequester(group).focusGroup()
+}
+
+/**
+ * For the top of a page: landing on anything in it scrolls to the very top, so the title and text above the buttons show again.
+ * [above] is for a first row that has only text over it.
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+fun Modifier.pageTop(above: Boolean = false): Modifier {
+    var h by remember { mutableIntStateOf(0) }
+    val whole = remember { object : BringIntoViewResponder {
+        override fun calculateRectForParent(localRect: Rect) = Rect(0f, if (above) -100_000f else 0f, 1f, h.toFloat())
+        override suspend fun bringChildIntoView(localRect: () -> Rect?) {}
+    } }
+    return onSizeChanged { h = it.height }.bringIntoViewResponder(whole)
 }
 
 /** For a row: ◀ ▶ stop at its ends instead of jumping to whatever is further along on another line. */

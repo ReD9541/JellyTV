@@ -22,8 +22,8 @@ android {
         applicationId = brand("applicationId", "app.jellytv")
         minSdk = 26          // Chromecast with Google TV runs Android 10+ (API 29+)
         targetSdk = 35
-        versionCode = 6
-        versionName = "1.2.0"
+        versionCode = 7
+        versionName = "1.3.0"
         manifestPlaceholders["appName"] = brand("appName", "JellyTV")
         fun text(name: String, value: String) = buildConfigField("String", name, "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         text("APP_NAME", brand("appName", "JellyTV"))
@@ -31,6 +31,7 @@ android {
         text("TAGLINE", brand("tagline"))
         text("JELLYFIN", brand("jellyfin"))
         text("JELLYSEERR", brand("jellyseerr"))
+        text("UPDATES", brand("updates", "https://api.github.com/repos/ReD9541/JellyTV/releases/latest"))
         text("DELETE_ONLY_FOR", brand("deleteOnlyFor"))
         text("STORE", brand("store", "jellytv"))
         buildConfigField("boolean", "TINT_ICON", brand("tintIcon", "false"))
@@ -67,6 +68,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-hls:$media3")
     implementation("androidx.media3:media3-ui:$media3")
     implementation("androidx.media3:media3-session:$media3")
+    // Decodes DTS, TrueHD and Dolby sound on the TV itself, so the server doesn't have to convert it. GPL-3.0.
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.5.0+1")
 
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.6.0")

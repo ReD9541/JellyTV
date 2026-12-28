@@ -1,5 +1,7 @@
 package app.jellytv.data
 
+import androidx.media3.common.MimeTypes
+import androidx.media3.decoder.ffmpeg.FfmpegLibrary
 import app.jellytv.BuildConfig
 import android.net.Uri
 import android.os.Build
@@ -128,6 +130,8 @@ data class StreamInfo(
     val audioTracks: List<AudioTrack>,
     val subtitleTracks: List<SubTrack>,
     val videoLabel: String,
+    /** How it plays, in words. */
+    val how: String,
 )
 
 /** Thin Jellyfin REST client. One instance per signed-in user. */
@@ -285,14 +289,14 @@ class Jellyfin(val base: String, private val deviceId: String, var token: String
     // ---------- playback ----------
     suspend fun playbackInfo(itemId: String, startMs: Long = 0, audioIndex: Int? = null, subIndex: Int = -1,
                              mediaSourceId: String? = null,
-                             maxBitrate: Int = 120_000_000): StreamInfo {
+                             quality: Quality = QUALITIES[0]): StreamInfo {
         val body = JSONObject()
             .put("UserId", userId)
             .put("StartTimeTicks", startMs * 10_000)
-            .put("MaxStreamingBitrate", maxBitrate)
+            .put("MaxStreamingBitrate", quality.bitrate)
             .put("AutoOpenLiveStream", true)
             .put("EnableDirectPlay", true).put("EnableDirectStream", true).put("EnableTranscoding", true)
-            .put("DeviceProfile", DeviceProfiles.video(maxBitrate))
+            .put("DeviceProfile", DeviceProfiles.video(quality))
         audioIndex?.let { body.put("AudioStreamIndex", it) }
         body.put("SubtitleStreamIndex", subIndex)
         // The server ignores both indexes above unless the media source is named too.
@@ -312,8 +316,11 @@ class Jellyfin(val base: String, private val deviceId: String, var token: String
         }
         val v = streams.firstOrNull { it.optString("Type") == "Video" }
         val height = v?.optInt("Height") ?: 0
+        val width = v?.optInt("Width") ?: 0
+        // Wide films have the black bars cut off, so 1920×804 is still 1080p.
         val res = when {
-            height >= 2000 -> "4K"; height >= 1000 -> "1080p"; height >= 700 -> "720p"; height > 0 -> "${height}p"; else -> ""
+            width >= 3200 || height >= 2000 -> "4K"; width >= 1800 || height >= 1000 -> "1080p"
+            width >= 1200 || height >= 700 -> "720p"; height > 0 -> "${height}p"; else -> ""
         }
         val range = v?.str("VideoRangeType")?.takeIf { it != "SDR" }?.let { if (it.startsWith("DOVI")) "Dolby Vision" else it }
         val transcodeUrl = src.str("TranscodingUrl")
@@ -326,7 +333,15 @@ class Jellyfin(val base: String, private val deviceId: String, var token: String
         } else {
             "$base/Videos/$itemId/stream?" + q("static" to true, "mediaSourceId" to ms, "ApiKey" to token) to "Direct play"
         }
-        return StreamInfo(url, method, ms, r.str("PlaySessionId"), audio, subs, listOfNotNull(res.ifBlank { null }, range).joinToString(" "))
+        // The server says why it converts. If it's only about the sound or the wrapping, the picture is copied as it is.
+        val why = transcodeUrl?.let { Uri.parse(it).getQueryParameter("TranscodeReasons") }.orEmpty().split(",").filter { it.isNotBlank() }
+        val how = when {
+            method != "Transcode" -> "Direct play"
+            why.isNotEmpty() && why.all { it.startsWith("Audio") || it == "SecondaryAudioNotSupported" || it == "ContainerNotSupported" } ->
+                if (why.any { "Audio" in it }) "Original video, converted sound" else "Original video"
+            else -> "Converted" + if (quality.mbps > 0) " to ${quality.label}" else ""
+        }
+        return StreamInfo(url, method, ms, r.str("PlaySessionId"), audio, subs, listOfNotNull(res.ifBlank { null }, range).joinToString(" "), how)
     }
 
     fun subtitleUrl(itemId: String, mediaSourceId: String, index: Int) =
@@ -412,6 +427,9 @@ object DeviceProfiles {
             if (ac.supportsEncoding(android.media.AudioFormat.ENCODING_E_AC3) || has("audio/eac3")) add("eac3")
             if (ac.supportsEncoding(android.media.AudioFormat.ENCODING_DTS) || has("audio/vnd.dts")) add("dts")
             if (android.os.Build.VERSION.SDK_INT >= 28 && ac.supportsEncoding(android.media.AudioFormat.ENCODING_DOLBY_TRUEHD)) add("truehd")
+            // The built-in decoder covers what the TV can't play by itself.
+            for ((codec, mime) in listOf("ac3" to MimeTypes.AUDIO_AC3, "eac3" to MimeTypes.AUDIO_E_AC3, "dts" to MimeTypes.AUDIO_DTS, "truehd" to MimeTypes.AUDIO_TRUEHD))
+                if (codec !in this && FfmpegLibrary.isAvailable() && FfmpegLibrary.supportsFormat(mime)) add(codec)
         }
 
         var hdr10 = false; var dv = false
@@ -427,7 +445,7 @@ object DeviceProfiles {
         return Caps(video, audio, w, h, hdr10, dv, label).also { caps = it }
     }
 
-    fun video(maxBitrate: Int): JSONObject {
+    fun video(quality: Quality): JSONObject {
         val c = caps ?: Caps(listOf("h264", "hevc"), listOf("aac", "mp3", "ac3"), 1920, 1080, false, false, "1080p")
         val v = c.videoCodecs.joinToString(","); val a = c.audioCodecs.joinToString(",")
         val ranges = buildList { add("SDR"); if (c.hdr10) { add("HDR10"); add("HDR10Plus"); add("HLG") }; if (c.dolbyVision) { add("DOVI"); add("DOVIWithHDR10"); add("DOVIWithSDR") } }
@@ -435,8 +453,8 @@ object DeviceProfiles {
         fun cond(prop: String, op: String, value: Any) = JSONObject().put("Condition", op).put("Property", prop).put("Value", value.toString()).put("IsRequired", false)
         return JSONObject()
             .put("Name", BuildConfig.APP_NAME)
-            .put("MaxStreamingBitrate", maxBitrate)
-            .put("MaxStaticBitrate", maxBitrate)
+            .put("MaxStreamingBitrate", quality.bitrate)
+            .put("MaxStaticBitrate", quality.bitrate)
             .put("MusicStreamingTranscodingBitrate", 320000)
             .put("DirectPlayProfiles", JSONArray()
                 .put(JSONObject().put("Type", "Video").put("Container", "mp4,m4v,mkv,webm,mov,ts,m2ts")
@@ -460,7 +478,7 @@ object DeviceProfiles {
                 .put(JSONObject().put("Format", "dvdsub").put("Method", "Encode")))
             .put("CodecProfiles", JSONArray()
                 .put(JSONObject().put("Type", "Video").put("Conditions", JSONArray()
-                    .put(cond("Width", "LessThanEqual", c.maxWidth))
+                    .put(cond("Width", "LessThanEqual", if (quality.width > 0) minOf(quality.width, c.maxWidth) else c.maxWidth))
                     .put(cond("Height", "LessThanEqual", c.maxHeight))
                     .put(cond("VideoRangeType", "EqualsAny", ranges)))))
             .put("ContainerProfiles", JSONArray())

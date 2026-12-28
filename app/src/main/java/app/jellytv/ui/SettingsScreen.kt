@@ -39,6 +39,7 @@ import app.jellytv.BuildConfig
 import app.jellytv.LocalApp
 import app.jellytv.Screen
 import app.jellytv.data.DeviceProfiles
+import app.jellytv.data.QUALITIES
 
 private class Choice(val title: String, val labels: List<String>, val selected: Int, val pick: (Int) -> Unit)
 
@@ -60,6 +61,7 @@ fun SettingsScreen() {
     var forget by remember { mutableStateOf(false) }
     var choice by remember { mutableStateOf<Choice?>(null) }
     var mbps by remember { mutableIntStateOf(app.store.remoteMbps) }
+    var home by remember { mutableIntStateOf(app.store.homeMbps) }
     var editing by remember { mutableStateOf<String?>(null) }
     val builtIn = builtInIcon() != 0
     var inside by remember { mutableStateOf(false) }
@@ -168,7 +170,8 @@ fun SettingsScreen() {
                             }
                         }
                         3 -> {
-                            row { Pick("Limit away from home", "At home and over Tailscale it's always full quality", listOf(8, 12, 20, 40, 80).map { it to "$it Mbps" }, mbps) { mbps = it; app.store.remoteMbps = it } }
+                            row { Pick("Quality at home", "Original plays files as they are, without converting", QUALITIES.map { it.mbps to it.label }, home) { home = it; app.store.homeMbps = it; app.pickedQuality = null } }
+                            row { Pick("Quality away from home", "Lower uses less internet. You can also change it while watching", QUALITIES.map { it.mbps to it.label }, mbps) { mbps = it; app.store.remoteMbps = it; app.pickedQuality = null } }
                             row { Pick("Skip intros", "Works when Jellyfin knows where the intro is", listOf("button" to "Show button", "auto" to "Automatic", "off" to "Off"), prefs.intro) { prefs.intro = it } }
                             row { Pick("Next episode", "Shown when the credits start", listOf("countdown" to "Countdown", "ask" to "Ask", "off" to "Off"), prefs.next) { prefs.next = it } }
                             row { Pick("Skip length", "For left and right while watching", listOf(10 to "10 s", 30 to "30 s"), prefs.skipSeconds) { prefs.skipSeconds = it } }
@@ -228,10 +231,14 @@ fun SettingsScreen() {
                                     }
                                 }
                             }
-                            row { Row1("Server addresses", "Add a Tailscale address to watch away from home") { app.go(Screen.Setup) } }
+                            row { Row1("Server addresses", "Add another one for watching away from home") { app.go(Screen.Setup) } }
                         }
                         else -> {
                             row { Row1(BuildConfig.APP_NAME, "Version " + remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }) }
+                            app.updater?.let { u ->
+                                row { Row1(u.title, u.note, if (u.ready != null && !u.busy) "Install" else null) { u.press() } }
+                                row { Pick("Look for updates by itself", "Once a day", onOff, u.auto) { u.setAutomatic(it) } }
+                            }
                             row {
                                 val (v) = rememberLoad(app.jf, app.seerr) { app.jf?.version() to app.seerr?.version() }
                                 Row1(app.serverName, listOfNotNull(v?.first?.let { "Jellyfin $it" }, v?.second?.let { "Jellyseerr $it" }).joinToString(", ").ifEmpty { if (v == null) "Checking…" else "Didn't answer" })

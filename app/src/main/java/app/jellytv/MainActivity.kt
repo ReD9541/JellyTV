@@ -86,7 +86,7 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Time spent in another app isn't quiet time in this one. */
-    override fun onStart() { super.onStart(); Idle.touch(); resting = false }
+    override fun onStart() { super.onStart(); Idle.touch(); resting = false; app.keepSeerr() }
 
     /** Media keys on the remote (play/pause etc.) drive music when no video is on screen. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {

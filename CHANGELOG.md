@@ -3,8 +3,23 @@
 What changed in each version, newest first.
 
 ## [Unreleased]
+
+## [1.3.0] - 2026-12-28
 ### Added
+- Updates from inside the app: Settings, About, Check for updates.
+- A picture shape button while watching: Default, Fill or Stretch.
+- Choose the picture quality while watching, and a usual one for home and for away.
 - Pictures and a clearer guide in the readme.
+
+### Fixed
+- Films with DTS or TrueHD sound play as they are, instead of the server converting them.
+- Wide films no longer look stretched on Android 14, and are no longer called 720p when they are 1080p.
+- Jellyseerr stays connected: the app keeps trying if it doesn't answer straight away after the TV wakes up.
+- Going back up on a film or series page shows the whole top of the page again.
+
+### Changed
+- The player says what the server really does, such as "Original video, converted sound".
+- Settings no longer mention any particular VPN.
 
 ## [1.2.0] - 2026-12-27
 ### Added

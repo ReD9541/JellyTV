@@ -14,6 +14,14 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.UUID
 
+/** How much video to ask the server for. Anything smaller already plays as it is. [mbps] 0 means the file untouched. */
+data class Quality(val mbps: Int, val width: Int, val label: String) {
+    val bitrate get() = if (mbps == 0) 400_000_000 else mbps * 1_000_000
+}
+val QUALITIES = listOf(Quality(0, 0, "Original"), Quality(80, 3840, "4K, 80 Mbps"), Quality(40, 3840, "4K, 40 Mbps"), Quality(20, 3840, "4K, 20 Mbps"),
+    Quality(12, 1920, "1080p, 12 Mbps"), Quality(8, 1920, "1080p, 8 Mbps"), Quality(4, 1280, "720p, 4 Mbps"), Quality(2, 854, "480p, 2 Mbps"))
+fun quality(mbps: Int) = QUALITIES.firstOrNull { it.mbps == mbps } ?: QUALITIES[0]
+
 /** A Jellyfin user known to this device (shown on the "Who's watching?" screen). */
 data class Profile(
     val id: String,
@@ -134,7 +142,15 @@ class Store(ctx: Context) {
         profile(id)?.let { upsert(it.copy(token = null, seerrCookie = null, pinHash = null, pinSalt = null)) }
     }
 
-    /** Max bitrate (Mbps) when streaming over a remote address; LAN always gets full quality. */
+    /** The address Jellyseerr last answered on. */
+    var lastSeerr: String
+        get() = p.getString("lastSeerr", "")!!
+        set(v) = p.edit().putString("lastSeerr", v).apply()
+
+    /** Chosen [Quality], by its Mbps, on the home network and over the internet. */
+    var homeMbps: Int
+        get() = p.getInt("homeMbps", 0)
+        set(v) = p.edit().putInt("homeMbps", v).apply()
     var remoteMbps: Int
         get() = p.getInt("remoteMbps", 20)
         set(v) = p.edit().putInt("remoteMbps", v).apply()

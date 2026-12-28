@@ -13,7 +13,7 @@ An Android TV app for your own **Jellyfin** server, and **Jellyseerr** if you us
 
 <p align="center"><sub>Shown with a demo library of made-up titles and artwork.</sub></p>
 
-It has no server of its own and sends nothing to anyone else. It talks to your Jellyfin and Jellyseerr, loads posters from TMDB, and opens trailers on YouTube.
+It has no server of its own and sends nothing to anyone else. It talks to your Jellyfin and Jellyseerr, loads posters from TMDB, opens trailers on YouTube, and once a day asks GitHub whether there is a newer version. You can switch that off in Settings, About.
 
 ## Install it
 
@@ -33,13 +33,17 @@ adb install -r JellyTV.apk
 
 **Without a computer:** install *Send files to TV* on your phone and the TV, send `JellyTV.apk` across, and open it with a file manager. Allow that app to install unknown apps when asked.
 
+## Updates
+
+From version 1.3.0 the app updates itself: open Settings, About, and choose **Check for updates**. The first time, Android asks you to allow installs from JellyTV.
+
 ## First start
 
 1. **Your server.** If it shows under "On your network", press OK on it. If not, type its address, such as `http://192.168.1.50:8096`. Servers in Docker often don't show up by themselves.
 2. **Jellyseerr** is optional. Without it, the Discover and Requests tabs stay hidden. Use the address that opens it in a browser, which may be a name such as `https://requests.example.com`. If you add it after signing in, go to Settings, Connection, and choose **Sign in to Jellyseerr**.
 3. **Sign in** with your Jellyfin password once, then choose a 4-digit PIN for this TV.
 
-To watch away from home, install Tailscale on the TV and add the server's Tailscale address after the home one, with a space between them.
+To watch away from home, add a second address that works from outside, such as your own domain or a VPN address, after the home one with a space between them.
 
 ## Make it yours
 
@@ -50,7 +54,7 @@ Everything is in Settings, on the TV:
 | Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
 | Appearance | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), interface size, motion |
 | Top bar | Which tabs to show |
-| Playback | Skip intro, next episode, skip length, quality away from home |
+| Playback | Quality at home and away, skip intro, next episode, skip length |
 | Subtitles and audio | Languages, size and style |
 
 The server's own name is set in Jellyfin: Dashboard, General, Server name.
@@ -82,7 +86,7 @@ You don't need this to use the app. It's for building your own name, icon or add
 
 The app is then in `app/build/outputs/apk/release/app-release.apk`. If it refuses to install over the ready-made one, uninstall that first: each computer signs with its own key.
 
-The code is Kotlin with Jetpack Compose and Media3. Themes are in `ui/Theme.kt`, the icons in `ui/Brand.kt`. The fonts Cinzel, Rajdhani and Share Tech Mono are under the SIL Open Font License.
+The code is Kotlin with Jetpack Compose and Media3. Themes are in `ui/Theme.kt`, the icons in `ui/Brand.kt`. Sound that a TV can't play itself is decoded by [Jellyfin's FFmpeg build for Media3](https://github.com/jellyfin/jellyfin-androidx-media), which is under GPL-3.0, so the finished app is too. The fonts Cinzel, Rajdhani and Share Tech Mono are under the SIL Open Font License.
 
 JellyTV isn't made by or connected to the Jellyfin project.
 

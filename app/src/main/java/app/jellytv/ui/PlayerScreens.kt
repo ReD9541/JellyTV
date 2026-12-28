@@ -1,6 +1,7 @@
 package app.jellytv.ui
 
 import app.jellytv.data.SubTrack
+import app.jellytv.data.QUALITIES
 import android.view.KeyEvent as AKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
@@ -107,7 +108,8 @@ fun VideoScreen(s: Screen.Video) {
             .setAllowCrossProtocolRedirects(true)
             .setReadTimeoutMs(60_000) // the server may need a while to pull subtitles out of a big file
             .setDefaultRequestProperties(jf.auth())
-        ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx).setEnableDecoderFallback(true))
+        ExoPlayer.Builder(ctx, DefaultRenderersFactory(ctx).setEnableDecoderFallback(true)
+            .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON))
             .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(http)).build().apply {
             // Other apps' sound stops when a film starts, and the film pauses when something else needs the speakers.
             setAudioAttributes(androidx.media3.common.AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
@@ -182,7 +184,7 @@ fun VideoScreen(s: Screen.Video) {
     suspend fun load(startMs: Long) {
         attempt {
             val first = info == null
-            var si = info ?: jf.playbackInfo(s.itemId, startMs, null, -1, null, app.maxBitrate)
+            var si = info ?: jf.playbackInfo(s.itemId, startMs, null, -1, null, app.quality)
             if (first) pickLanguages(si)
             val sub = si.subtitleTracks.firstOrNull { it.index == subIdx }
             val fromFile = sub != null && sub.playable && trustFile
@@ -191,9 +193,9 @@ fun VideoScreen(s: Screen.Video) {
             if (!first || si.playMethod == "Transcode" || (sub != null && !fromFile)) {
                 val source = si.mediaSourceId
                 val ask = if (sub == null || fromFile) -1 else sub.index
-                si = jf.playbackInfo(s.itemId, startMs, audioIdx, ask, source, app.maxBitrate)
+                si = jf.playbackInfo(s.itemId, startMs, audioIdx, ask, source, app.quality)
                 // A converted stream has no subtitle tracks of its own, so the server has to supply them.
-                if (si.playMethod == "Transcode" && fromFile) si = jf.playbackInfo(s.itemId, startMs, audioIdx, sub!!.index, source, app.maxBitrate)
+                if (si.playMethod == "Transcode" && fromFile) si = jf.playbackInfo(s.itemId, startMs, audioIdx, sub!!.index, source, app.quality)
             }
             info = si
             subMode = when {
@@ -210,6 +212,8 @@ fun VideoScreen(s: Screen.Video) {
                         .setId(SIDE_SUB).setMimeType(MimeTypes.TEXT_VTT).setSelectionFlags(C.SELECTION_FLAG_DEFAULT).build()))
             }
             // Converted streams (HLS) cover the whole film too, so every stream starts by seeking.
+            // Stopping first gives the new stream a fresh decoder; not every device can switch sizes in the middle.
+            player.stop()
             player.setMediaItem(b.build(), startMs)
             player.prepare(); player.play()
             jf.reportStart(s.itemId, startMs, si.playSessionId, si.playMethod)
@@ -425,11 +429,17 @@ fun VideoScreen(s: Screen.Video) {
         AndroidView({ c ->
             PlayerView(c).apply {
                 useController = false
+                // Without this, Android 14 can stretch the picture when its shape isn't the screen's.
+                setEnableComposeSurfaceSyncWorkaround(true)
                 this.player = player
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 setShutterBackgroundColor(android.graphics.Color.BLACK)
             }
         }, Modifier.fillMaxSize(), update = { v ->
+            v.resizeMode = when (app.pictureShape) {
+                "Fill" -> AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                "Stretch" -> AspectRatioFrameLayout.RESIZE_MODE_FILL
+                else -> AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
             v.keepScreenOn = playing || buffering // paused, the TV may go to sleep as usual
             v.subtitleView?.apply {
                 setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subScale(prefs.subSize))
@@ -486,8 +496,10 @@ fun VideoScreen(s: Screen.Video) {
                         Pill((si?.audioTracks?.firstOrNull { t -> t.index == audioIdx } ?: si?.audioTracks?.firstOrNull())?.label?.take(22) ?: "Audio",
                             { picker = "audio" }, icon = Icons.AutoMirrored.Filled.VolumeUp)
                         if (chapters.isNotEmpty()) Pill("Chapters", { picker = "chapters" }, icon = Icons.AutoMirrored.Filled.List)
-                        Spacer(Modifier.weight(1f))
-                        Text(listOfNotNull(si?.videoLabel?.ifBlank { null }, si?.playMethod).joinToString(" · "), style = Hud.data)
+                        Text(listOfNotNull(si?.videoLabel?.ifBlank { null }, si?.how).joinToString(" · "), style = Hud.data, textAlign = androidx.compose.ui.text.style.TextAlign.End,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 6.dp))
+                        Pill(if (app.pictureShape == "Default") "" else app.pictureShape, { picker = "shape" }, icon = Icons.Default.AspectRatio)
+                        Pill(app.quality.label.substringBefore(","), { picker = "quality" }, icon = Icons.Default.HighQuality)
                         Pill(speedLabel(speed), { picker = "speed" })
                     }
                 }
@@ -533,16 +545,20 @@ fun VideoScreen(s: Screen.Video) {
             "subs" -> listOf<Pair<String, () -> Unit>>("Off" to { chooseSub(-1) }) +
                 si?.subtitleTracks.orEmpty().map { t -> t.label to { chooseSub(t.index) } }
             "audio" -> si?.audioTracks.orEmpty().map { t -> t.label to { audioIdx = t.index; t.lang?.let { l -> keepChoice("audio", l) }; reload() } }
+            "shape" -> SHAPES.map { (name, does) -> "$name  ·  $does" to { app.pictureShape = name } }
+            "quality" -> QUALITIES.map { q -> q.label to { if (q != app.quality) { app.pickedQuality = q; reload() } } }
             "speed" -> SPEEDS.map { v -> speedLabel(v) to { speed = v; player.setPlaybackSpeed(v) } }
             else -> chapters.mapIndexed { i, (ms, n) -> "${i + 1}. $n  ·  ${fmtTime(ms)}" to { seekTo(ms) } }
         }
         val selected = when (kind) {
             "subs" -> if (subIdx == null || subIdx!! < 0) 0 else si?.subtitleTracks.orEmpty().indexOfFirst { it.index == subIdx } + 1
             "audio" -> si?.audioTracks.orEmpty().indexOfFirst { it.index == audioIdx }.coerceAtLeast(0)
+            "shape" -> SHAPES.indexOfFirst { it.first == app.pictureShape }
+            "quality" -> QUALITIES.indexOf(app.quality)
             "speed" -> SPEEDS.indexOf(speed)
             else -> chapters.indexOfLast { it.first <= pos }.coerceAtLeast(0)
         }
-        ListPicker(when (kind) { "subs" -> "Subtitles"; "audio" -> "Audio"; "speed" -> "Speed"; else -> "Chapters" }, options, selected) {
+        ListPicker(when (kind) { "subs" -> "Subtitles"; "audio" -> "Audio"; "quality" -> "Quality"; "shape" -> "Picture shape"; "speed" -> "Speed"; else -> "Chapters" }, options, selected) {
             picker = null
             if (visible) poke()
         }
@@ -588,6 +604,7 @@ private fun EpisodeButton(icon: androidx.compose.ui.graphics.vector.ImageVector,
     }
 }
 
+private val SHAPES = listOf("Default" to "whole picture", "Fill" to "no bars, edges cut off", "Stretch" to "no bars, pulled to fit")
 private val SPEEDS = listOf(.75f, 1f, 1.25f, 1.5f, 2f)
 private fun speedLabel(v: Float) = "${if (v % 1f == 0f) v.toInt() else v}×"
 

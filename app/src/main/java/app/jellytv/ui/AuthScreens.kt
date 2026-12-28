@@ -155,7 +155,7 @@ fun SetupScreen() {
                 if (ok && app.seerrBase == null && app.store.seerrUrls.isEmpty()) {
                     // Jellyseerr often runs next to Jellyfin.
                     val host = runCatching { java.net.URI(app.jfBase!!).host }.getOrNull()
-                    if (host != null && Http.pickReachable(listOf("http://$host:5055"), "/api/v1/status") != null) {
+                    if (host != null && Http.pickReachable(listOf("http://$host:5055"), "/api/v1/settings/public") != null) {
                         app.store.seerrUrls = listOf("http://$host:5055"); app.connect()
                     }
                 }
@@ -215,7 +215,9 @@ fun ProfilesScreen() {
 
     LaunchedEffect(attempt) {
         error = null
-        if (app.jfBase == null && !app.connect()) { error = "Can't reach your Jellyfin server."; return@LaunchedEffect }
+        // Just after the TV wakes up its Wi-Fi may not be ready, so this keeps trying.
+        while (app.jfBase == null && !app.connect()) { error = "Can't reach your Jellyfin server."; delay(3000) }
+        error = null
         attempt { app.guestJf().publicUsers() }.getOrNull()?.let { users ->
             app.store.mergeServerUsers(users.map { Profile(it.id, it.name, it.hasImage) })
         }
@@ -303,7 +305,7 @@ fun PasswordScreen(s: Screen.Password) {
                 val jf = app.guestJf()
                 val (u, token) = jf.login(user.trim(), pass)
                 // Jellyseerr uses the same Jellyfin credentials; it's optional, so failures don't block sign-in.
-                val cookie = app.seerrBase?.let { base ->
+                val cookie = app.reachSeerr()?.let { base ->
                     attempt { Seerr(base).login(user.trim(), pass) }.onFailure {
                         app.say("Signed in to Jellyfin. Jellyseerr sign-in failed: ${it.message}")
                     }.getOrNull()

@@ -99,7 +99,7 @@ fun SeerrPersonScreen(id: Int) {
 
     LazyColumn(Modifier.reveal(dy = 14.dp).keepFocus(fr), contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 32.dp, bottom = 40.dp)) {
         item {
-            Row {
+            Row(Modifier.pageTop()) {
                 Box(Modifier.size(150.dp, 200.dp).clip(RoundedCornerShape(14.dp)).background(artBrush())) {
                     person.photoUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
@@ -118,8 +118,8 @@ fun SeerrPersonScreen(id: Int) {
             Spacer(Modifier.height(24.dp))
         }
         val jf = app.jf
-        if (!owned.isNullOrEmpty() && jf != null) item { ShelfRow("In your library", "${owned.size}", owned) { JfPoster(it, jf, app) } }
-        item { ShelfRow("Known for", "${acting.size}", acting.take(40)) { SeerrPoster(it, app) } }
+        if (!owned.isNullOrEmpty() && jf != null) item { Box(Modifier.pageTop(above = true)) { ShelfRow("In your library", "${owned.size}", owned) { JfPoster(it, jf, app) } } }
+        item { Box(if (owned.isNullOrEmpty()) Modifier.pageTop(above = true) else Modifier) { ShelfRow("Known for", "${acting.size}", acting.take(40)) { SeerrPoster(it, app) } } }
         if (crew.isNotEmpty()) item { ShelfRow("Behind the camera", "${crew.size}", crew.take(30)) { SeerrPoster(it, app) } }
     }
 }
@@ -136,7 +136,7 @@ fun JfPersonScreen(id: String, name: String) {
     val fr = remember { FocusRequester() }
     LazyColumn(Modifier.reveal(dy = 14.dp).keepFocus(fr), contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 32.dp, bottom = 40.dp)) {
         item {
-            Row {
+            Row(Modifier.pageTop()) {
                 Box(Modifier.size(150.dp, 200.dp).clip(RoundedCornerShape(14.dp)).background(artBrush())) {
                     AsyncImage(jf.personImage(id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 }
@@ -154,7 +154,7 @@ fun JfPersonScreen(id: String, name: String) {
         when {
             err != null -> item { ErrorBox(err, retry) }
             items == null -> item { Loading() }
-            else -> item { ShelfRow("In your library", "${items.size}", items) { JfPoster(it, jf, app) } }
+            else -> item { Box(Modifier.pageTop(above = true)) { ShelfRow("In your library", "${items.size}", items) { JfPoster(it, jf, app) } } }
         }
     }
 }
@@ -177,7 +177,7 @@ fun SeerrCollectionScreen(id: Int) {
         Backdrop(c.backdropUrl)
         LazyColumn(contentPadding = PaddingValues(start = 44.dp, end = 44.dp, top = 32.dp, bottom = 40.dp)) {
             item {
-                Row {
+                Row(Modifier.pageTop()) {
                     Box(Modifier.size(150.dp, 225.dp).clip(RoundedCornerShape(14.dp)).background(artBrush())) {
                         c.posterUrl?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                     }

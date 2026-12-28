@@ -6,6 +6,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.jellytv.data.*
@@ -35,6 +36,8 @@ sealed interface Screen {
 class AppState(ctx: Context) {
     val store = Store(ctx)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    /** None in a copy built with updates=off. */
+    val updater = BuildConfig.UPDATES.takeIf { it.startsWith("http") }?.let { AppUpdater.of(ctx, it) }
 
     var jfBase by mutableStateOf<String?>(null)
     var seerrBase by mutableStateOf<String?>(null)
@@ -201,20 +204,64 @@ class AppState(ctx: Context) {
 
     /** Pick the fastest reachable address for each server (home LAN first, remote second). */
     suspend fun connect(): Boolean {
-        jfBase = Http.pickReachable(store.jellyfinUrls, "/System/Info/Public")
-        seerrBase = Http.pickReachable(store.seerrUrls, "/api/v1/status")
+        // Both at once, so a slow Jellyseerr doesn't hold up signing in.
+        coroutineScope {
+            launch { seerrBase = findSeerr() }
+            jfBase = Http.pickReachable(store.jellyfinUrls, "/System/Info/Public")
+        }
         if (jfBase != null) attempt { guestJf().serverName() }.getOrNull()?.let { reported = it; store.serverName = it }
         return jfBase != null
     }
 
-    /** Full quality at home (LAN / Tailscale), capped when going over the internet. */
-    val maxBitrate: Int get() {
+    // Not /status: that one also asks GitHub for a newer version, which can take longer than we wait.
+    private suspend fun findSeerr() = Http.pickReachable(store.seerrUrls, "/api/v1/settings/public")?.also { store.lastSeerr = it }
+
+    suspend fun reachSeerr() = seerrBase ?: findSeerr()?.also { seerrBase = it }
+
+    private var seerrJob: Job? = null
+    /**
+     * Gets Jellyseerr connected and signed in for whoever is watching, and keeps trying while it doesn't answer:
+     * right after the TV wakes up, its Wi-Fi often isn't ready yet.
+     */
+    fun keepSeerr() {
+        seerrJob?.cancel()
+        val p = profile ?: return
+        if (store.seerrUrls.isEmpty()) return
+        seerrJob = scope.launch {
+            var wait = 1000L
+            while (true) {
+                val s = seerr
+                val me = attempt { s?.me() }
+                me.getOrNull()?.let {
+                    val late = seerrUser == null && wait > 1000L
+                    seerrUser = it; seerrBase = s?.base
+                    if (late) dataVersion++ // pages that loaded without it load again
+                    return@launch
+                }
+                // Reached, but the session has run out: only the password helps.
+                if ((me.exceptionOrNull() as? ApiException)?.code in listOf(401, 403)) { seerrUser = null; seerrBase = s?.base; return@launch }
+                val base = findSeerr()
+                if (base != null && base != s?.base) { seerrBase = base; seerr = Seerr(base, p.seerrCookie) }
+                delay(wait)
+                wait = (wait * 2).coerceAtMost(60_000)
+            }
+        }
+    }
+
+    /** What was picked in the player; it lasts until someone else signs in or the app closes. */
+    var pickedQuality by mutableStateOf<Quality?>(null)
+    /** How the picture fills the screen, kept the same way: "Default", "Fill" or "Stretch". */
+    var pictureShape by mutableStateOf("Default")
+    val quality get() = pickedQuality ?: quality(if (atHome) store.homeMbps else store.remoteMbps)
+
+    /** Whether the server is on the same network, or on a private one such as a VPN. */
+    val atHome: Boolean get() {
         val host = runCatching { java.net.URI(jfBase).host }.getOrNull().orEmpty()
         val ip = host.split(".").mapNotNull { it.toIntOrNull() }.takeIf { it.size == 4 && host.count { c -> c == '.' } == 3 }
         val local = if (ip != null) ip[0] == 10 || ip[0] == 127 || (ip[0] == 192 && ip[1] == 168) || (ip[0] == 172 && ip[1] in 16..31) ||
-            (ip[0] == 100 && ip[1] in 64..127) // Tailscale
+            (ip[0] == 100 && ip[1] in 64..127)
         else (host.isNotEmpty() && '.' !in host && ':' !in host) || host.endsWith(".local") || host.endsWith(".lan") || host.endsWith(".ts.net")
-        return if (local) 150_000_000 else store.remoteMbps * 1_000_000
+        return local
     }
 
     /** Anonymous client, used before anyone is signed in. */
@@ -227,10 +274,12 @@ class AppState(ctx: Context) {
         prefs = store.prefs(p.id)
         store.lastProfileId = p.id
         jf = Jellyfin(base, store.deviceId, p.token, p.id)
-        val s = seerrBase?.let { Seerr(it, p.seerrCookie) }
-        seerr = s
+        // It may not have answered yet; then start with the address that worked last time.
+        val at = seerrBase ?: store.seerrUrls.map { it.trimEnd('/') }.let { all -> all.firstOrNull { it == store.lastSeerr } ?: all.firstOrNull() }
+        seerr = at?.let { Seerr(it, p.seerrCookie) }
         seerrUser = null
-        scope.launch { val me = attempt { s?.me() }.getOrNull(); if (seerr === s) seerrUser = me }
+        keepSeerr()
+        updater?.daily(::say)
         return true
     }
 
@@ -252,6 +301,8 @@ class AppState(ctx: Context) {
         Music.stop()
         menu = null; seasonsOf = null; confirmDelete = null
         forgetTabs()
+        seerrJob?.cancel()
+        pickedQuality = null; pictureShape = "Default"
         profile = null; jf = null; seerr = null; seerrUser = null
         reset(Screen.Profiles)
     }
