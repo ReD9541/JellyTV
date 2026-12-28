@@ -1,5 +1,8 @@
 package app.jellytv.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.foundation.relocation.bringIntoViewResponder
@@ -242,17 +245,18 @@ fun Pill(
     }
 }
 
+/** [label] is what a screen reader says. */
 @Composable
-fun RoundIcon(icon: ImageVector?, onClick: () -> Unit, size: Dp = 46.dp, big: Boolean = false,
+fun RoundIcon(icon: ImageVector?, label: String, onClick: () -> Unit, size: Dp = 46.dp, big: Boolean = false,
               modifier: Modifier = Modifier, tint: Color = Hud.ink, focusRequester: FocusRequester? = null,
               text: String? = null, active: Boolean = false) {
     val c = if (big) Hud.onAcc else if (active) Hud.onSel else tint
     Focusable(
-        onClick, modifier.size(size), CircleShape, color = if (big) Hud.acc else if (active) Hud.sel else Hud.high,
+        onClick, modifier.size(size).semantics { contentDescription = label }, CircleShape, color = if (big) Hud.acc else if (active) Hud.sel else Hud.high,
         scaleOnFocus = 1.03f, edge = false, focusRequester = focusRequester,
     ) {
         if (icon != null) androidx.compose.material3.Icon(icon, null, tint = c, modifier = Modifier.align(Alignment.Center).size(size * .46f))
-        if (text != null) Text(text, style = Hud.label.copy(color = c, fontSize = 17.sp), modifier = Modifier.align(Alignment.Center))
+        if (text != null) Text(text, style = Hud.label.copy(color = c, fontSize = 17.sp), modifier = Modifier.align(Alignment.Center).clearAndSetSemantics {})
     }
 }
 

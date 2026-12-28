@@ -487,11 +487,11 @@ fun VideoScreen(s: Screen.Video) {
                 // centre
                 Row(Modifier.align(Alignment.Center), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(34.dp)) {
                     val episode = it?.type == "Episode"
-                    if (episode) EpisodeButton(Icons.Default.SkipPrevious, before) { openEpisode(before!!) }
-                    RoundIcon(null, { skip(-step) }, size = 66.dp, text = "−${step / 1000}")
-                    RoundIcon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, { toggle() }, size = 96.dp, big = true, focusRequester = playFr)
-                    RoundIcon(null, { skip(step) }, size = 66.dp, text = "+${step / 1000}")
-                    if (episode) EpisodeButton(Icons.Default.SkipNext, after) { openEpisode(after!!) }
+                    if (episode) EpisodeButton(Icons.Default.SkipPrevious, "Previous episode", before) { openEpisode(before!!) }
+                    RoundIcon(null, "Back ${step / 1000} seconds", { skip(-step) }, size = 66.dp, text = "−${step / 1000}")
+                    RoundIcon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (playing) "Pause" else "Play", { toggle() }, size = 96.dp, big = true, focusRequester = playFr)
+                    RoundIcon(null, "Forward ${step / 1000} seconds", { skip(step) }, size = 66.dp, text = "+${step / 1000}")
+                    if (episode) EpisodeButton(Icons.Default.SkipNext, "Next episode", after) { openEpisode(after!!) }
                 }
                 // bottom
                 Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp)) {
@@ -609,9 +609,9 @@ private fun CardButton(text: String, icon: androidx.compose.ui.graphics.vector.I
 
 /** Previous or next episode, with where it leads written underneath. Dimmed when there's nowhere to go. */
 @Composable
-private fun EpisodeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, to: JfItem?, go: () -> Unit) {
+private fun EpisodeButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, to: JfItem?, go: () -> Unit) {
     Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-        if (to != null) RoundIcon(icon, go, size = 56.dp)
+        if (to != null) RoundIcon(icon, label, go, size = 56.dp)
         else Box(Modifier.size(56.dp).clip(CircleShape).background(Hud.high.copy(alpha = .1f)), contentAlignment = Alignment.Center) {
             Icon(icon, null, tint = Hud.ink.copy(alpha = .35f), modifier = Modifier.size(26.dp))
         }
@@ -735,16 +735,17 @@ fun NowPlayingScreen() {
             }
             Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                RoundIcon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, {
+                RoundIcon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", {
                     val on = !fav; fav = on; app.run(null) { jf.setFavorite(t.id, on); Music.liked(t.id, on) }
                 }, tint = Hud.acc)
-                RoundIcon(Icons.Default.Shuffle, { Music.toggleShuffle() }, tint = Hud.sub, active = Music.shuffle)
-                RoundIcon(Icons.Default.SkipPrevious, { Music.prev() }, size = 54.dp)
-                RoundIcon(if (Music.playing) Icons.Default.Pause else Icons.Default.PlayArrow, { Music.toggle() }, size = 68.dp, big = true, focusRequester = playFr)
-                RoundIcon(Icons.Default.SkipNext, { Music.next() }, size = 54.dp)
-                RoundIcon(if (Music.repeat == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat, { Music.cycleRepeat() },
+                RoundIcon(Icons.Default.Shuffle, if (Music.shuffle) "Shuffle, on" else "Shuffle, off", { Music.toggleShuffle() }, tint = Hud.sub, active = Music.shuffle)
+                RoundIcon(Icons.Default.SkipPrevious, "Previous song", { Music.prev() }, size = 54.dp)
+                RoundIcon(if (Music.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (Music.playing) "Pause" else "Play", { Music.toggle() }, size = 68.dp, big = true, focusRequester = playFr)
+                RoundIcon(Icons.Default.SkipNext, "Next song", { Music.next() }, size = 54.dp)
+                RoundIcon(if (Music.repeat == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                    when (Music.repeat) { Player.REPEAT_MODE_ONE -> "Repeat one song"; Player.REPEAT_MODE_ALL -> "Repeat all"; else -> "Repeat, off" }, { Music.cycleRepeat() },
                     tint = Hud.sub, active = Music.repeat != Player.REPEAT_MODE_OFF)
-                RoundIcon(Icons.Default.Lyrics, { panel = if (panel == "lyrics") "next" else "lyrics" }, tint = Hud.sub, active = panel == "lyrics")
+                RoundIcon(Icons.Default.Lyrics, if (panel == "lyrics") "Show up next" else "Show lyrics", { panel = if (panel == "lyrics") "next" else "lyrics" }, tint = Hud.sub, active = panel == "lyrics")
                 Pill(Music.sleepMinutes?.let { "Sleep in $it min" } ?: "Sleep timer", { Music.cycleSleep() }, icon = Icons.Default.Bedtime, active = Music.sleepMinutes != null)
             }
         }

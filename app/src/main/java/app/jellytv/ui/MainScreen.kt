@@ -171,7 +171,7 @@ fun MainScreen() {
                     Text(app.profile?.name?.take(1)?.uppercase() ?: "?", style = Hud.section.copy(fontSize = 17.sp, color = Hud.ink), modifier = Modifier.align(Alignment.Center))
                     app.profile?.takeIf { it.hasImage }?.let { p -> AsyncImage(app.jf?.userImage(p.id), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                 }
-                RoundIcon(Icons.Default.Settings, { app.go(Screen.Settings) }, size = 40.dp, focusRequester = gearFr,
+                RoundIcon(Icons.Default.Settings, "Settings", { app.go(Screen.Settings) }, size = 40.dp, focusRequester = gearFr,
                     modifier = Modifier.onArrow(Key.DirectionRight) { moveTo(tabs.first()) })
             }
             if (!compact) { Spacer(Modifier.width(16.dp)); Clock() }
@@ -598,7 +598,7 @@ private fun SearchTab() {
         item {
             Row(Modifier.padding(bottom = 18.dp).focusProperties { enter = { field } }.focusGroup(), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 TvTextField(q, { q = it }, "Search films, shows, music", Modifier.width(600.dp), focusRequester = field)
-                if (canListen) RoundIcon(Icons.Default.Mic, { runCatching { listen.launch(speech) }.onFailure { app.say("Voice search isn't available here") } }, size = 52.dp)
+                if (canListen) RoundIcon(Icons.Default.Mic, "Voice search", { runCatching { listen.launch(speech) }.onFailure { app.say("Voice search isn't available here") } }, size = 52.dp)
             }
         }
         if (q.isEmpty()) item { ChipRow("Recent searches", recent.map { r -> r to { field.requestFocus(); q = r } }) }
