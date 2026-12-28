@@ -4,6 +4,10 @@ What changed in each version, newest first.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-28
+### Fixed
+- Picture subtitles (the kind on Blu-ray copies) are no longer squashed on wide films.
+
 ## [1.3.0] - 2026-12-28
 ### Added
 - Updates from inside the app: Settings, About, Check for updates.

@@ -126,6 +126,8 @@ fun VideoScreen(s: Screen.Video) {
     var dur by remember { mutableLongStateOf(0L) }
     var playing by remember { mutableStateOf(false) }
     var buffering by remember { mutableStateOf(true) }
+    /** Width over height of the frame picture subtitles were made for; 0 for text subtitles. */
+    var subCanvas by remember { mutableFloatStateOf(0f) }
     var visible by remember { mutableStateOf(true) }
     var lastInput by remember { mutableLongStateOf(System.currentTimeMillis()) }
     var audioIdx by remember { mutableStateOf<Int?>(null) }
@@ -286,6 +288,12 @@ fun VideoScreen(s: Screen.Video) {
     }
     DisposableEffect(Unit) {
         val l = object : Player.Listener {
+            // Picture subtitles are drawn for their own frame, often 16:9 around a wider film.
+            override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
+                val c = cueGroup.cues.firstOrNull() ?: return
+                val b = c.bitmap
+                subCanvas = if (b != null && c.size > 0 && c.bitmapHeight > 0) (b.width / c.size) / (b.height / c.bitmapHeight) else 0f
+            }
             override fun onIsPlayingChanged(isPlaying: Boolean) { playing = isPlaying }
             override fun onPlaybackStateChanged(state: Int) {
                 buffering = state == Player.STATE_BUFFERING
@@ -442,6 +450,13 @@ fun VideoScreen(s: Screen.Video) {
             }
             v.keepScreenOn = playing || buffering // paused, the TV may go to sleep as usual
             v.subtitleView?.apply {
+                // This view has the film's shape; give picture subtitles back their own, so letters aren't squashed.
+                val vs = player.videoSize
+                val shown = if (app.pictureShape == "Stretch") v.width.toFloat() / v.height else vs.width * vs.pixelWidthHeightRatio / vs.height
+                // "Fill" zooms a wide film past the screen's edges; picture subtitles stay screen-sized.
+                scaleX = if (subCanvas > 0 && app.pictureShape == "Fill") minOf(1f, v.width.toFloat() / v.height / shown) else 1f
+                scaleY = if (subCanvas > 0 && shown > 0) shown / subCanvas * scaleX else 1f
+                (parent as android.view.ViewGroup).clipChildren = false
                 setFractionalTextSize(androidx.media3.ui.SubtitleView.DEFAULT_TEXT_SIZE_FRACTION * subScale(prefs.subSize))
                 setStyle(androidx.media3.ui.CaptionStyleCompat(android.graphics.Color.WHITE,
                     if (prefs.subBox) 0xCC000000.toInt() else android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT,
