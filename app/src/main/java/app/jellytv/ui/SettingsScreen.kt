@@ -110,15 +110,18 @@ fun SettingsScreen() {
                         0 -> {
                             row {
                                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                                    ThemeCard("Contract", "Violet night, gold trim", Look.Contract, prefs.theme != "haruki", Modifier.weight(1f).onArrow(Key.DirectionLeft) { out() }) {
+                                    ThemeCard("Contract", "Violet night, gold trim", Look.Contract, prefs.theme != "haruki" && prefs.theme != "neutral", Modifier.weight(1f).onArrow(Key.DirectionLeft) { out() }) {
                                         prefs.theme = "contract"; themeMoment++
                                     }
                                     ThemeCard("Haruki", "Blush paper, plum ink", Look.Day, prefs.theme == "haruki", Modifier.weight(1f)) {
                                         prefs.theme = "haruki"; themeMoment++
                                     }
+                                    ThemeCard("Neutral", "Quiet greys, steel blue", Look.NeutralDay, prefs.theme == "neutral", Modifier.weight(1f)) {
+                                        prefs.theme = "neutral"; themeMoment++
+                                    }
                                 }
                             }
-                            if (prefs.theme == "haruki") row {
+                            if (prefs.theme == "haruki" || prefs.theme == "neutral") row {
                                 Pick("Brightness", "Auto is Day from 7 am to 6 pm, then Night", listOf("auto" to "Auto", "day" to "Day", "night" to "Night"), prefs.brightness) { prefs.brightness = it }
                             }
                             row { Pick("Interface size", "Smaller fits more on the screen. Applies to everyone on this TV", listOf(75, 80, 85, 90, 95, 100).map { it to "$it%" }, app.uiScale) { app.resize(it) } }
@@ -291,10 +294,10 @@ private fun SettingRow(title: String, detail: String?, value: String?, more: Boo
 @Composable
 private fun ThemeCard(name: String, note: String, look: Look, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Focusable(onClick, modifier, RoundedCornerShape(Hud.look.radius), scaleOnFocus = 1.01f, color = if (on) Hud.high else Hud.card) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(112.dp, 63.dp).clip(RoundedCornerShape(10.dp)).background(look.bg)) { ThemeBackdrop(look.copy(branch = 1.6f)) }
-            Spacer(Modifier.width(14.dp))
-            Column {
+        Column(Modifier.padding(12.dp)) {
+            Box(Modifier.fillMaxWidth().aspectRatio(16f / 9f).clip(RoundedCornerShape(10.dp)).background(look.bg)) { ThemeBackdrop(look.copy(branch = 1.6f)) }
+            Spacer(Modifier.height(10.dp))
+            Column(Modifier.padding(horizontal = 4.dp)) {
                 Text(name, style = Hud.label.copy(fontSize = 17.sp))
                 Text(if (on) "In use" else note, style = Hud.data.copy(color = if (on) Hud.acc else Hud.sub), maxLines = 1)
             }

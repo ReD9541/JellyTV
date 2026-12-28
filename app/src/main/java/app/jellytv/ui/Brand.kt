@@ -56,7 +56,7 @@ fun builtInIcon(): Int {
 fun ServerIcon(app: AppState, height: Dp = 26.dp, icon: String = app.serverIcon) {
     val built = builtInIcon()
     var failed by remember(icon) { mutableStateOf(false) }
-    val tint = if (Hud.look.haruki) Hud.acc else null
+    val tint = if (Hud.look.plainStyle) Hud.acc else null
     val symbol = if (icon.startsWith("symbol:")) SYMBOLS.firstOrNull { it.first == icon.removePrefix("symbol:") } else null
     when {
         symbol != null -> Icon(symbol.second, null, tint = Hud.acc, modifier = Modifier.size(height))
@@ -66,7 +66,7 @@ fun ServerIcon(app: AppState, height: Dp = 26.dp, icon: String = app.serverIcon)
             colorFilter = if (BuildConfig.TINT_ICON && tint != null) ColorFilter.tint(tint) else null)
         else -> {
             val s = initials(app.serverName)
-            Box(Modifier.size(height * 1.15f).clip(if (Hud.look.haruki) RoundedCornerShape(35) else CutCornerShape(28)).background(Hud.acc), contentAlignment = Alignment.Center) {
+            Box(Modifier.size(height * 1.15f).clip(if (Hud.look.plainStyle) RoundedCornerShape(35) else CutCornerShape(28)).background(Hud.acc), contentAlignment = Alignment.Center) {
                 Text(s, style = Hud.section.copy(color = Hud.onAcc, fontSize = (height.value * if (s.length > 1) .5f else .68f).sp, letterSpacing = 0.sp), maxLines = 1, softWrap = false)
             }
         }

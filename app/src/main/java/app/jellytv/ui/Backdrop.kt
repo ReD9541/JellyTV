@@ -33,7 +33,7 @@ private class Petal(r: Random) {
     val sway = 20f + r.nextFloat() * 40f; val spin = 200f + r.nextFloat() * 500f; val size = 1.1f + r.nextFloat() * .9f
 }
 
-/** What sits behind every page: the violet cut with a gold edge, or the cherry branch. */
+/** What sits behind every page: the violet cut with a gold edge, the cherry branch, or Neutral's two soft lights. */
 @Composable
 fun ThemeBackdrop(look: Look) {
     val p = remember { Animatable(1f) }
@@ -56,6 +56,11 @@ fun ThemeBackdrop(look: Look) {
                     if (k > 0f && k < 1f) translate(t.x - k * t.drift + sin(k * 9f) * t.sway, t.y + k * 470f) {
                         rotate(k * t.spin, Offset.Zero) { scale(t.size, t.size, Offset.Zero) { drawPath(petal, pink, alpha = (1f - k) * .9f) } }
                     }
+                }
+            } else if (look.id == "neutral") {
+                val k = p.value // the lights slide into place when you choose the theme
+                listOf(Offset(60f + 100f * k, 50f) to 400f, Offset(960f - 120f * k, 500f) to 460f).forEach { (o, r) ->
+                    drawCircle(Brush.radialGradient(listOf(look.prog.copy(alpha = if (look.light) .20f else .16f), look.prog.copy(alpha = 0f)), o, r), r, o)
                 }
             } else {
                 drawPath(slab, Brush.verticalGradient(listOf(Color(0xFF33235C), Color(0x40241A3A)), 0f, 540f))

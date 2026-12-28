@@ -6,7 +6,7 @@ It has no server of its own and sends nothing to anyone else. It talks to your J
 
 ## Install it
 
-You need a TV or box with Google TV or Android TV (Android 8 or newer). `JellyTV.apk` in this folder is ready to install.
+You need a TV or box with Google TV or Android TV (Android 8 or newer). Download the newest `JellyTV-….apk` from [Releases](https://github.com/ReD9541/JellyTV/releases/latest) and rename it to `JellyTV.apk`.
 
 **From a computer**
 
@@ -37,7 +37,7 @@ Everything is in Settings, on the TV:
 | Section | What you can change |
 |---|---|
 | Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
-| Appearance | Two themes (Contract, dark violet; Haruki, cherry blossom by day and night), interface size, motion |
+| Appearance | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), interface size, motion |
 | Top bar | Which tabs to show |
 | Playback | Skip intro, next episode, skip length, quality away from home |
 | Subtitles and audio | Languages, size and style |
@@ -74,3 +74,7 @@ The app is then in `app/build/outputs/apk/release/app-release.apk`. If it refuse
 The code is Kotlin with Jetpack Compose and Media3. Themes are in `ui/Theme.kt`, the icons in `ui/Brand.kt`. The fonts Cinzel, Rajdhani and Share Tech Mono are under the SIL Open Font License.
 
 JellyTV isn't made by or connected to the Jellyfin project.
+
+## Versions
+
+Changes are in [CHANGELOG.md](CHANGELOG.md). Finished builds are under [Releases](https://github.com/ReD9541/JellyTV/releases).

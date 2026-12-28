@@ -627,7 +627,7 @@ fun NowPlayingScreen() {
     val showing = LocalShowing.current
     if (t == null) { LaunchedEffect(showing) { if (showing) app.back() }; return }
 
-    Box(Modifier.fillMaxSize().then(if (Hud.look.haruki) Modifier else Modifier.background(Brush.linearGradient(listOf(Color(0xFF0C2A33), Hud.bg, Color(0xFF2A1F44))))).keepFocus(playFr)) {
+    Box(Modifier.fillMaxSize().then(if (Hud.look.plainStyle) Modifier else Modifier.background(Brush.linearGradient(listOf(Color(0xFF0C2A33), Hud.bg, Color(0xFF2A1F44))))).keepFocus(playFr)) {
         Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
             Row(Modifier.weight(1f).padding(top = 6.dp)) {
                 // artwork + title

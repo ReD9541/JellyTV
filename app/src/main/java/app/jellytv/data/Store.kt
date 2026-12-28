@@ -186,7 +186,7 @@ class Prefs(private val p: SharedPreferences, private val profile: String) {
         }
     }
 
-    var theme: String by Pref("theme", "contract")            // contract, haruki
+    var theme: String by Pref("theme", "contract")            // contract, haruki, neutral
     var brightness: String by Pref("brightness", "auto")      // auto, day, night
     var fullMotion: Boolean by Pref("fullMotion", true)
     var bannerTurns: Boolean by Pref("bannerTurns", true)

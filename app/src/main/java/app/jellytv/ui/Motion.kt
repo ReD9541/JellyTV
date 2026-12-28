@@ -77,7 +77,7 @@ fun StackPage(showing: Boolean, content: @Composable () -> Unit) {
     }
 }
 
-/** Soft light behind the focused card, or in Haruki a pink shadow under it. */
+/** Soft light behind the focused card, or in Haruki and Neutral a coloured shadow under it. */
 fun Modifier.glow(strength: () -> Float) = drawBehind {
     val color = Hud.look.glow
     val a = strength().coerceIn(0f, 1f)
