@@ -195,6 +195,7 @@ fun VideoScreen(s: Screen.Video) {
             info = si
             subMode = subtitleMode(sub, fromFile, si)
             val b = MediaItem.Builder().setUri(si.url)
+            item?.let { b.setMediaMetadata(androidx.media3.common.MediaMetadata.Builder().setTitle(it.name).setArtist(it.subtitle).build()) }
             if (si.url.contains(".m3u8")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
             if (subMode == "side") {
                 b.setSubtitleConfigurations(listOf(
@@ -322,7 +323,12 @@ fun VideoScreen(s: Screen.Video) {
     // Home, the TV going to sleep, or another app: pause, and save the place at once in case the app is closed from there.
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) {
+        // System and Bluetooth controls, only while the film is on screen: nothing should start it unseen.
+        var session: androidx.media3.session.MediaSession? = null
         val o = androidx.lifecycle.LifecycleEventObserver { _, e ->
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_START && session == null)
+                session = androidx.media3.session.MediaSession.Builder(ctx, player).setId("video-${System.identityHashCode(player)}").build()
+            if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) { session?.release(); session = null }
             if (e == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
                 player.pause(); poke()
                 val at = player.currentPosition; val sess = info?.playSessionId
@@ -330,7 +336,7 @@ fun VideoScreen(s: Screen.Video) {
             }
         }
         owner.lifecycle.addObserver(o)
-        onDispose { owner.lifecycle.removeObserver(o) }
+        onDispose { owner.lifecycle.removeObserver(o); session?.release() }
     }
     LaunchedEffect(visible, error != null) {
         if (error != null) return@LaunchedEffect // its button takes the highlight

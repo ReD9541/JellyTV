@@ -9,6 +9,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.MediaSession
 import kotlinx.coroutines.*
 import app.jellytv.data.JfItem
 import app.jellytv.data.Jellyfin
@@ -53,6 +54,8 @@ object Music {
                     override fun onEvents(player: Player, events: Player.Events) { sync() }
                 })
             }
+        // Lets the system, Bluetooth buttons and voice assistants control the music.
+        player?.let { MediaSession.Builder(ctx.applicationContext, it).setId("music").build() }
         ticker = scope.launch { while (true) { sync(); delay(500) } }
     }
 
