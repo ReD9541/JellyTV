@@ -3,12 +3,12 @@
 An Android TV app for your own **Jellyfin** server, and **Jellyseerr** if you use it for requests. Made for a TV remote: ring, OK and Back are all you need.
 
 <p align="center">
-  <img src="docs/home-contract.jpg" width="410" alt="Home in the Contract theme">
-  <img src="docs/home-haruki.jpg" width="410" alt="Home in the Haruki theme">
+  <img src="docs/home-contract.jpg" width="49%" alt="Home in the Contract theme">
+  <img src="docs/home-haruki.jpg" width="49%" alt="Home in the Haruki theme">
 </p>
 <p align="center">
-  <img src="docs/home-neutral.jpg" width="410" alt="Home in the Neutral theme">
-  <img src="docs/profiles.jpg" width="410" alt="Choosing who is watching">
+  <img src="docs/home-neutral.jpg" width="49%" alt="Home in the Neutral theme">
+  <img src="docs/profiles.jpg" width="49%" alt="Choosing who is watching">
 </p>
 
 <p align="center"><sub>Shown with a demo library of made-up titles and artwork.</sub></p>
