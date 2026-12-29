@@ -3,6 +3,8 @@
 What changed in each version, newest first.
 
 ## [Unreleased]
+
+## [1.4.0] - 2026-12-30
 ### Added
 - The TV's system controls, Bluetooth buttons and voice assistants can control films and music.
 - Screen readers say what the icon buttons do.
