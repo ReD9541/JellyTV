@@ -22,8 +22,8 @@ android {
         applicationId = brand("applicationId", "app.jellytv")
         minSdk = 26          // Chromecast with Google TV runs Android 10+ (API 29+)
         targetSdk = 35
-        versionCode = 9
-        versionName = "1.4.0"
+        versionCode = 10
+        versionName = "1.4.1"
         manifestPlaceholders["appName"] = brand("appName", "JellyTV")
         fun text(name: String, value: String) = buildConfigField("String", name, "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         text("APP_NAME", brand("appName", "JellyTV"))

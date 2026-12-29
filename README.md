@@ -40,7 +40,7 @@ From version 1.3.0 the app updates itself: open Settings, About, and choose **Ch
 ## First start
 
 1. **Your server.** If it shows under "On your network", press OK on it. If not, type its address, such as `http://192.168.1.50:8096`. Servers in Docker often don't show up by themselves.
-2. **Jellyseerr** is optional. Without it, the Discover and Requests tabs stay hidden. Use the address that opens it in a browser, which may be a name such as `https://requests.example.com`. If you add it after signing in, go to Settings, Connection, and choose **Sign in to Jellyseerr**.
+2. **Jellyseerr** is optional. Without it, the Discover and Requests tabs stay hidden. Use the address that opens it in a browser, which may be a name such as `https://requests.example.com`. If you add it after signing in, go to Settings, Network, and choose **Sign in to Jellyseerr**.
 3. **Sign in** with your Jellyfin password once, then choose a 4-digit PIN for this TV.
 
 To watch away from home, add a second address that works from outside, such as your own domain or a VPN address, after the home one with a space between them.
@@ -52,10 +52,10 @@ Everything is in Settings, on the TV:
 | Section | What you can change |
 |---|---|
 | Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
-| Appearance | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), interface size, motion |
-| Top bar | Which tabs to show |
-| Playback | Quality at home and away, skip intro, next episode, skip length |
-| Subtitles and audio | Languages, size and style |
+| Display | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), UI scale, animations |
+| Navigation | Which tabs to show |
+| Playback | Local and remote quality, intro skipping, autoplay next episode, seek interval |
+| Audio & subtitles | Audio and subtitle language, subtitle size and background |
 
 The server's own name is set in Jellyfin: Dashboard, General, Server name.
 

@@ -477,7 +477,7 @@ fun SeerrPoster(t: SeerrTitle, app: AppState, width: androidx.compose.ui.unit.Dp
 
 /** Jellyseerr answers 403 to anyone whose session has run out. */
 private fun seerrError(err: String) = "Jellyseerr: $err" +
-    if (Regex("40[13]|unauthorized|permission", RegexOption.IGNORE_CASE).containsMatchIn(err)) "\nGo to Settings, Connection, and choose Sign in to Jellyseerr." else ""
+    if (Regex("40[13]|unauthorized|permission", RegexOption.IGNORE_CASE).containsMatchIn(err)) "\nGo to Settings, Network, and choose Sign in to Jellyseerr." else ""
 
 @Composable
 private fun DiscoverTab() {
