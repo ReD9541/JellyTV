@@ -54,7 +54,7 @@ Everything is in Settings, on the TV:
 | Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
 | Display | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), UI scale, animations |
 | Navigation | Which tabs to show |
-| Playback | Local and remote quality, intro skipping, autoplay next episode, seek interval |
+| Playback | Local and remote quality, intro skipping, autoplay next episode, seek interval, music crossfade, volume and autoplay |
 | Audio & subtitles | Audio and subtitle language, subtitle size and background |
 
 The server's own name is set in Jellyfin: Dashboard, General, Server name.
@@ -76,7 +76,14 @@ The server's own name is set in Jellyfin: Dashboard, General, Server name.
 
 You don't need this to use the app. It's for building your own name, icon or address into it.
 
-1. Open this folder in Android Studio and let it finish loading.
+1. Get JellyTV and its music player, [KikuEngine](https://github.com/ReD9541/KikuEngine), into the same folder:
+
+```bash
+git clone https://github.com/ReD9541/JellyTV.git
+git clone https://github.com/ReD9541/KikuEngine.git
+```
+
+   Then open the JellyTV folder in Android Studio and let it finish loading.
 2. Fill in `branding/branding.properties` and add pictures as `branding/PICTURES.txt` explains.
 3. Build it:
 
