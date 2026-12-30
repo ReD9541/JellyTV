@@ -4,6 +4,16 @@ What changed in each version, newest first.
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-31
+### Added
+- Music fades from one song into the next, plays at an even volume, and goes on with similar songs when the queue runs out. Each can be switched off in Settings, Playback.
+- Everyone has their own music queue, and it's still there the next time.
+- Settings, About shows the version of the music engine.
+### Changed
+- Music is played by KikuEngine, the player behind Kiku. Songs are no longer converted when the TV can play them itself.
+### Fixed
+- Music keeps playing while another app is open.
+
 ## [1.4.1] - 2026-12-30
 ### Changed
 - Settings have shorter, more technical names and descriptions.

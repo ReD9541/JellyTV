@@ -160,10 +160,9 @@ class AppState(ctx: Context) {
 
     /** Plays the songs in a list from [start] on. Playlists can also hold videos, which the music player leaves out. */
     fun playSongs(list: List<JfItem>, start: Int = 0) {
-        val j = jf ?: return
         val songs = list.filter { it.type == "Audio" }
         if (songs.isEmpty()) return say("Nothing to play here")
-        Music.play(j, songs, songs.indexOf(list.getOrNull(start)).coerceAtLeast(0))
+        Music.play(songs, songs.indexOf(list.getOrNull(start)).coerceAtLeast(0))
         go(Screen.NowPlaying)
     }
 
@@ -267,6 +266,9 @@ class AppState(ctx: Context) {
         prefs = store.prefs(p.id)
         store.lastProfileId = p.id
         jf = Jellyfin(base, store.deviceId, p.token, p.id)
+        // Each person has their own music queue and settings. The addresses are tried again in this order when the connection drops.
+        val all = (store.jellyfinUrls.map { it.trimEnd('/') } + base).distinct()
+        com.personal.kiku.Store.enter(p.id, p.name, p.token, base, all, store.deviceId, android.os.Build.MODEL)
         // It may not have answered yet; then start with the address that worked last time.
         val at = seerrBase ?: store.seerrUrls.map { it.trimEnd('/') }.let { all -> all.firstOrNull { it == store.lastSeerr } ?: all.firstOrNull() }
         seerr = at?.let { Seerr(it, p.seerrCookie) }
@@ -291,7 +293,7 @@ class AppState(ctx: Context) {
     }
 
     fun signOut() {
-        Music.stop()
+        com.personal.kiku.Store.leave()
         menu = null; seasonsOf = null; confirmDelete = null
         forgetTabs()
         seerrJob?.cancel()

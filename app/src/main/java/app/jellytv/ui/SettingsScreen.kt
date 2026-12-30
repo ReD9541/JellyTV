@@ -38,6 +38,7 @@ import app.jellytv.AppState
 import app.jellytv.BuildConfig
 import app.jellytv.LocalApp
 import app.jellytv.Screen
+import com.personal.kiku.Store as MusicStore
 import app.jellytv.data.DeviceProfiles
 import app.jellytv.data.QUALITIES
 
@@ -175,6 +176,9 @@ fun SettingsScreen() {
                             row { Pick("Intro skipping", "Requires Jellyfin intro markers", listOf("button" to "Show button", "auto" to "Automatic", "off" to "Off"), prefs.intro) { prefs.intro = it } }
                             row { Pick("Autoplay next episode", "Triggered at credits", listOf("countdown" to "Countdown", "ask" to "Ask", "off" to "Off"), prefs.next) { prefs.next = it } }
                             row { Pick("Seek interval", "D-pad left/right", listOf(10 to "10 s", 30 to "30 s"), prefs.skipSeconds) { prefs.skipSeconds = it } }
+                            row { Pick("Music crossfade", "Not between songs of the same album", listOf(0, 2, 4, 6, 8, 12).map { it to if (it == 0) "Off" else "$it s" }, MusicStore.crossfade, MusicStore::useCrossfade) }
+                            row { Pick("Normalise music volume", "Uses the loudness Jellyfin measured", onOff, MusicStore.level) { MusicStore.useLevel(it); com.personal.kiku.Playback.applyLevel() } }
+                            row { Pick("Autoplay similar songs", "Triggered at the last song in the queue", onOff, MusicStore.endless, MusicStore::useEndless) }
                             DeviceProfiles.caps?.let { c ->
                                 row { Row1("Supported codecs", "${c.videoCodecs.joinToString()} up to ${c.maxWidth}×${c.maxHeight}\nAudio: ${c.audioCodecs.joinToString()}") }
                             }
@@ -234,7 +238,7 @@ fun SettingsScreen() {
                             row { Row1("Server URLs", "Local and remote endpoints") { app.go(Screen.Setup) } }
                         }
                         else -> {
-                            row { Row1(BuildConfig.APP_NAME, "Version " + remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }) }
+                            row { Row1(BuildConfig.APP_NAME, "Version " + remember { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }, "Music engine ${com.personal.kiku.Host.ENGINE}") }
                             app.updater?.let { u ->
                                 row { Row1(u.title, u.note, if (u.ready != null && !u.busy) "Install" else null) { u.press() } }
                                 row { Pick("Automatic update checks", "Daily", onOff, u.auto) { u.setAutomatic(it) } }

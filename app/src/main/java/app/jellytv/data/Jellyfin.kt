@@ -42,6 +42,9 @@ data class JfItem(
     val unplayedCount: Int? = null,
     val people: List<JfPersonRef> = emptyList(),
     val studios: List<String> = emptyList(),
+    /** How many dB a song needs to sound as loud as the others, as Jellyfin measured it. */
+    val gain: Float? = null,
+    val container: String = "",
 ) {
     val runtimeMs get() = runTimeTicks / 10_000
     val positionMs get() = positionTicks / 10_000
@@ -95,6 +98,8 @@ data class JfItem(
                     type == "Episode" || type == "Season" -> o.str("SeriesId")
                     else -> null
                 },
+                gain = if (o.isNull("NormalizationGain")) null else o.optDouble("NormalizationGain").toFloat(),
+                container = o.str("Container").orEmpty(),
                 tmdbId = providers?.str("Tmdb"),
                 tvdbId = providers?.str("Tvdb"),
                 childCount = if (o.has("ChildCount")) o.optInt("ChildCount") else null,

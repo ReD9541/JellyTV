@@ -226,7 +226,7 @@ fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Triple<T?, Stri
 fun openItem(app: AppState, it: JfItem) {
     when (it.type) {
         "Episode", "Movie", "Video" -> app.go(Screen.JfDetail(it.id))
-        "Audio" -> app.jf?.let { j -> Music.play(j, listOf(it)); app.go(Screen.NowPlaying) }
+        "Audio" -> { Music.play(listOf(it)); app.go(Screen.NowPlaying) }
         else -> app.go(Screen.JfDetail(it.id))
     }
 }

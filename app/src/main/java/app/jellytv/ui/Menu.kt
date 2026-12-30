@@ -108,9 +108,9 @@ fun libraryMenu(app: AppState, it: JfItem): QuickMenu? {
                 add(MenuAction("Shuffle") { app.playAlbum(it, true) })
             }
             "Audio" -> {
-                add(MenuAction("Play") { Music.play(jf, listOf(it)); app.go(Screen.NowPlaying) })
-                add(MenuAction("Play next") { Music.add(jf, it, next = true); app.say("${it.name} plays next") })
-                add(MenuAction("Add to queue") { Music.add(jf, it, next = false); app.say("Added ${it.name}") })
+                add(MenuAction("Play") { Music.play(listOf(it)); app.go(Screen.NowPlaying) })
+                add(MenuAction("Play next") { Music.add(it, next = true); app.say("${it.name} plays next") })
+                add(MenuAction("Add to queue") { Music.add(it, next = false); app.say("Added ${it.name}") })
             }
         }
         if (it.type in setOf("Movie", "Episode", "Video", "Series", "Season"))

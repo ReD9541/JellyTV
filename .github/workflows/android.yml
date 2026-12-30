@@ -16,12 +16,19 @@ jobs:
     timeout-minutes: 20
     defaults:
       run:
-        working-directory: .
+        working-directory: JellyTV
     steps:
       - uses: actions/checkout@v7
+        with:
+          path: JellyTV
+      # The music engine is its own project, next to this one.
+      - uses: actions/checkout@v7
+        with:
+          repository: ReD9541/KikuEngine
+          path: KikuEngine
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '21'
       - uses: gradle/actions/setup-gradle@v6
-      - run: sh ./gradlew assembleDebug
+      - run: sh ./gradlew testDebugUnitTest assembleDebug
