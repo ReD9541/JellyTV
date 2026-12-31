@@ -4,6 +4,17 @@ What changed in each version, newest first.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-31
+### Added
+- The music section now has what Kiku has: a For you page with mixes made for you, recently played and top artists; pages for artists with their story, popular songs and similar artists; genres; and sorting.
+- Playlists can be made, filled, renamed and deleted on the TV. Hold OK on a song and choose Add to playlist.
+- Music can move between the TV and your other devices, and they can control it: the Devices button on the player.
+- The player shows who made a song, and OK on a line of the lyrics goes to that part. A song's menu can start a mix, go to its artist, or set the sleep timer, up to an hour or the end of the song.
+- Settings, Music: quality, gapless playback, private session, sharing with other devices, and leaving out Asian songs.
+### Changed
+- The music screens come from KikuEngine, so what is added there reaches the TV with its next version.
+- Crossfade, volume and autoplay moved from Settings, Playback to Settings, Music.
+
 ## [1.5.0] - 2026-12-31
 ### Added
 - Music fades from one song into the next, plays at an even volume, and goes on with similar songs when the queue runs out. Each can be switched off in Settings, Playback.

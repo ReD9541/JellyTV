@@ -32,9 +32,7 @@ import app.jellytv.LocalApp
 import app.jellytv.Screen
 import app.jellytv.data.JfItem
 import app.jellytv.data.Jellyfin
-import app.jellytv.data.SeerrTitle
 import app.jellytv.data.attempt
-import app.jellytv.player.Music
 
 @Composable
 fun Backdrop(url: String?) {
@@ -64,7 +62,7 @@ fun ConfirmDialog(title: String, body: String, confirm: String, onConfirm: () ->
 
 // ---------------------------------------------------------------- Jellyfin item
 
-private data class Detail(val item: JfItem, val seasons: List<JfItem>, val children: List<JfItem>, val albums: List<JfItem>)
+private data class Detail(val item: JfItem, val seasons: List<JfItem>, val children: List<JfItem>)
 
 /** The season to show first: the one you're up to. Specials (season 0) are listed first, but only open by themselves when nothing else is left. */
 private fun startSeason(all: List<JfItem>?): String? {
@@ -83,13 +81,11 @@ fun JfDetailScreen(id: String) {
         when (it.type) {
             "Series" -> {
                 val seasons = jf.seasons(id)
-                Detail(it, seasons, emptyList(), emptyList())
+                Detail(it, seasons, emptyList())
             }
-            "Season" -> Detail(it, emptyList(), jf.episodes(it.seriesId ?: id, id), emptyList())
-            "MusicAlbum", "Playlist" -> Detail(it, emptyList(), jf.tracks(id, it.type), emptyList())
-            "MusicArtist" -> Detail(it, emptyList(), emptyList(), jf.albumsByArtist(id))
-            "BoxSet", "Folder", "CollectionFolder" -> Detail(it, emptyList(), jf.children(id, "SortName"), emptyList())
-            else -> Detail(it, emptyList(), emptyList(), emptyList())
+            "Season" -> Detail(it, emptyList(), jf.episodes(it.seriesId ?: id, id))
+            "BoxSet", "Folder", "CollectionFolder" -> Detail(it, emptyList(), jf.children(id, "SortName"))
+            else -> Detail(it, emptyList(), emptyList())
         }
     }
     val (episodes) = rememberLoad(d?.item?.id, seasonId ?: startSeason(d?.seasons)) {
@@ -109,8 +105,6 @@ fun JfDetailScreen(id: String) {
     if (err != null) return ErrorBox(err, retry, take = true)
     if (d == null) return Loading()
     val it = d.item
-    val main = d.item
-    val music = it.type in setOf("MusicAlbum", "MusicArtist", "Playlist")
 
     val list = rememberLazyListState()
     // Down from the seasons goes to the episode you're up to, however far down the list it is.
@@ -133,7 +127,7 @@ fun JfDetailScreen(id: String) {
                 Row(Modifier.pageTop()) {
                     val art = when (it.type) {
                         "Movie" -> 160.dp to 240.dp; "Series", "Season" -> 128.dp to 192.dp
-                        "Episode", "Video" -> 256.dp to 144.dp; else -> if (music) 190.dp to 190.dp else null
+                        "Episode", "Video" -> 256.dp to 144.dp; else -> null
                     }
                     if (art != null) {
                         Box(Modifier.size(art.first, art.second).clip(RoundedCornerShape(14.dp)).background(artBrush())) {
@@ -159,22 +153,11 @@ fun JfDetailScreen(id: String) {
                                 "Series" -> {
                                     Pill("Play next episode", { app.playNextEpisode(it.id) }, primary = true, icon = Icons.Default.PlayArrow, focusRequester = playFr)
                                 }
-                                "MusicAlbum", "Playlist" -> {
-                                    Pill("Play", { app.playSongs(d.children) }, primary = true, icon = Icons.Default.PlayArrow, focusRequester = playFr)
-                                    Pill("Shuffle", { app.playSongs(d.children.shuffled()) }, icon = Icons.Default.Shuffle)
-                                }
-                                "MusicArtist" -> {
-                                    Pill("Instant mix", {
-                                        scope.launch { app.playSongs(attempt { jf.instantMix(it.id) }.getOrDefault(emptyList())) }
-                                    }, primary = true, icon = Icons.Default.Shuffle, focusRequester = playFr)
-                                }
                                 else -> Spacer(Modifier.height(0.dp))
                             }
-                            if (!music) {
-                                Pill(if (it.played) "Watched" else "Mark watched", {
-                                    app.run(null) { jf.setPlayed(it.id, !it.played) }
-                                }, icon = if (it.played) Icons.Default.CheckCircle else Icons.Default.Check, active = it.played)
-                            }
+                            Pill(if (it.played) "Watched" else "Mark watched", {
+                                app.run(null) { jf.setPlayed(it.id, !it.played) }
+                            }, icon = if (it.played) Icons.Default.CheckCircle else Icons.Default.Check, active = it.played)
                             Pill("", { app.run(null) { jf.setFavorite(it.id, !it.favorite) } },
                                 icon = if (it.favorite) Icons.Default.Favorite else Icons.Default.FavoriteBorder, active = it.favorite)
                             extra?.trailerKey?.let { k -> Pill("Trailer", { openTrailer(ctx, k) }, icon = Icons.Default.Theaters) }
@@ -203,10 +186,6 @@ fun JfDetailScreen(id: String) {
                 val eps = if (it.type == "Season") d.children else episodes!!
                 items(eps, key = { e -> e.id }) { e -> EpisodeRow(e, jf, app, if (e.id == eps.getOrNull(upTo)?.id) upToFr else null) }
             }
-            if (it.type in setOf("MusicAlbum", "Playlist")) items(d.children.size) { i ->
-                val t = d.children[i]
-                TrackRow(d.children, i, jf, app, "${t.index ?: i + 1}", t.artists.takeIf { a -> a != main.artists }?.joinToString())
-            }
             val cast = it.people.filter { p -> p.type == "Actor" || p.type == "GuestStar" }.take(30)
             val crew = it.people.filter { p -> p.type in setOf("Director", "Writer", "Producer", "Composer") }.distinctBy { p -> p.id }.take(10)
             if (cast.isNotEmpty()) item {
@@ -226,7 +205,6 @@ fun JfDetailScreen(id: String) {
                         extra.studios.map { st -> st.name to { app.go(Screen.SeerrBrowse(if (extra.mediaType == "tv") "network" else "studio", extra.mediaType, st.id, st.name)) } })
             }
             if (!extraRecs.isNullOrEmpty()) item { ShelfRow("Recommended", null, extraRecs) { r -> SeerrPoster(r, app) } }
-            if (d.albums.isNotEmpty()) item { ShelfRow("Albums", "${d.albums.size}", d.albums) { a -> JfPoster(a, jf, app, 140.dp) } }
             if (it.type in setOf("BoxSet", "Folder", "CollectionFolder") && d.children.isNotEmpty())
                 item { ShelfRow("Contents", "${d.children.size}", d.children) { a -> JfPoster(a, jf, app) } }
         }
@@ -240,8 +218,6 @@ private fun meta(it: JfItem, d: Detail): String = listOfNotNull(
     it.runTimeTicks.takeIf { t -> t > 0 && it.type in setOf("Movie", "Episode") }?.let { _ -> fmtRuntime(it.runtimeMs) },
     it.communityRating?.let { r -> "★ %.1f".format(r) },
     d.seasons.size.takeIf { s -> s > 0 }?.let { s -> "$s season" + if (s > 1) "s" else "" },
-    if (it.type == "MusicAlbum") it.artists.joinToString() else null,
-    if (it.type == "MusicAlbum") "${d.children.size} songs · ${fmtRuntime(d.children.sumOf { t -> t.runtimeMs })}" else null,
 ).joinToString(" · ")
 
 @Composable

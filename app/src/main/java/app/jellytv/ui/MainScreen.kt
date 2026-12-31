@@ -64,7 +64,11 @@ import app.jellytv.data.JfItem
 import app.jellytv.data.Jellyfin
 import app.jellytv.data.SeerrTitle
 import app.jellytv.data.attempt
-import app.jellytv.player.Music
+import app.jellytv.player.isMusic
+import com.personal.kiku.Api
+import com.personal.kiku.Deck
+import com.personal.kiku.tv.PLAYER
+import com.personal.kiku.tv.Section
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -138,7 +142,7 @@ fun MainScreen() {
         // ---------- top bar
         // The full bar nearly fills the 960dp TV width, so while music is loaded the tabs tighten
         // and the clock gives its place to the now-playing pill.
-        val compact = Music.active
+        val compact = Deck.current != null
         Row(Modifier.fillMaxWidth().padding(start = 28.dp, end = 28.dp, top = 16.dp, bottom = 8.dp)
             .onFocusChanged { inBar = it.hasFocus },
             verticalAlignment = Alignment.CenterVertically) {
@@ -181,7 +185,7 @@ fun MainScreen() {
                 Tab.Home -> HomeTab()
                 Tab.Movies -> LibraryGrid("Movie", "Movies")
                 Tab.Shows -> LibraryGrid("Series", "Shows")
-                Tab.Music -> MusicTab()
+                Tab.Music -> app.music.Section(Modifier.tabReveal(), toTop)
                 Tab.Discover -> DiscoverTab()
                 Tab.Requests -> RequestsTab()
                 Tab.Search -> SearchTab()
@@ -192,20 +196,20 @@ fun MainScreen() {
 
 @Composable
 private fun NowPlayingPill(app: AppState) {
-    val t = Music.current ?: return
-    Focusable({ app.go(Screen.NowPlaying) }, Modifier.height(48.dp).widthIn(max = 260.dp), RoundedCornerShape(50), scaleOnFocus = 1.03f, onLongClick = { Music.toggle() }) {
+    val t = Deck.current ?: return
+    Focusable({ app.go(Screen.Music(PLAYER)) }, Modifier.height(48.dp).widthIn(max = 260.dp), RoundedCornerShape(50), scaleOnFocus = 1.03f, onLongClick = { Deck.toggle() }) {
         Row(Modifier.padding(4.dp).padding(end = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(artBrush())) {
-                app.jf?.image(t, height = 120)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                Api.image(t.imageId, 120, t.tag)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
             }
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f, false)) {
                 Text(t.name, style = Hud.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(listOfNotNull(fmtTime(Music.positionMs), t.artists.firstOrNull()).joinToString(" · "), style = Hud.data.copy(fontSize = 11.sp),
+                Text(listOf(fmtTime(Deck.position), t.main).joinToString(" · "), style = Hud.data.copy(fontSize = 11.sp),
                     maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Spacer(Modifier.width(10.dp))
-            Icon(if (Music.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Hud.ink)
+            Icon(if (Deck.playing) Icons.Default.Pause else Icons.Default.PlayArrow, null, tint = Hud.ink)
         }
     }
 }
@@ -224,11 +228,7 @@ fun <T> rememberLoad(vararg keys: Any?, block: suspend () -> T): Triple<T?, Stri
 }
 
 fun openItem(app: AppState, it: JfItem) {
-    when (it.type) {
-        "Episode", "Movie", "Video" -> app.go(Screen.JfDetail(it.id))
-        "Audio" -> { Music.play(listOf(it)); app.go(Screen.NowPlaying) }
-        else -> app.go(Screen.JfDetail(it.id))
-    }
+    if (it.isMusic) app.openMusic(it) else app.go(Screen.JfDetail(it.id))
 }
 
 @Composable
@@ -242,7 +242,7 @@ fun JfPoster(it: JfItem, jf: Jellyfin, app: AppState, width: androidx.compose.ui
         aspect = if (wide) 16f / 9f else if (it.type in setOf("MusicAlbum", "Audio", "MusicArtist", "Playlist")) 1f else 2f / 3f,
         progress = if (it.positionTicks > 0 && it.runTimeTicks > 0) it.positionTicks.toFloat() / it.runTimeTicks else 0f,
         badge = it.unplayedCount?.takeIf { c -> c > 0 }?.toString() ?: if (it.played) "✓" else null,
-        onLongClick = { app.menu = libraryMenu(app, it) },
+        onLongClick = { if (it.isMusic) app.holdMusic(it) else app.menu = libraryMenu(app, it) },
     )
 }
 
@@ -385,78 +385,6 @@ private fun LibraryGrid(type: String, title: String) {
                 verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp, 12.dp, 8.dp, 40.dp)) {
                 items(items, key = { it.id }) { JfPoster(it, jf, app, 126.dp) }
             }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Music
-
-@Composable
-private fun MusicTab() {
-    val app = LocalApp.current
-    val jf = app.jf ?: return
-    var mode by remember { mutableStateOf("albums") }
-    val (data, err, retry) = rememberLoad(jf, mode) {
-        when (mode) {
-            "artists" -> jf.artists()
-            "playlists" -> jf.library("Playlist", "SortName")
-            "recent" -> jf.latest(types = "MusicAlbum", limit = 60)
-            "favorites" -> jf.library("Audio", "SortName", extra = "&filters=IsFavorite")
-            else -> jf.library("MusicAlbum", "SortName")
-        }
-    }
-    Column(Modifier.fillMaxSize().padding(horizontal = 28.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 7.dp).rowEnds()) {
-            SectionTitle("Music", data?.let { "${it.size}" }, Modifier.padding(top = 10.dp))
-            Spacer(Modifier.weight(1f))
-            listOf("albums" to "Albums", "recent" to "Recently added", "artists" to "Artists", "playlists" to "Playlists", "favorites" to "Liked songs").forEach { (k, l) ->
-                Pill(l, { mode = k }, active = mode == k, modifier = Modifier.padding(start = 8.dp))
-            }
-            if (mode == "favorites" && !data.isNullOrEmpty())
-                Pill("Shuffle", { app.playSongs(data.shuffled()) }, primary = true,
-                    icon = Icons.Default.Shuffle, modifier = Modifier.padding(start = 6.dp))
-        }
-        when {
-            err != null -> ErrorBox(err, retry)
-            data == null -> Loading()
-            data.isEmpty() -> Message(when (mode) {
-                "playlists" -> "No playlists yet. Make one in Jellyfin and it shows up here."
-                "favorites" -> "No liked songs yet. Hold OK on a song to like it."
-                else -> "No music in the library yet."
-            })
-            mode == "favorites" -> TrackList(data, jf, app)
-            else -> LazyVerticalGrid(GridCells.Adaptive(132.dp), Modifier.tabReveal(), rememberTabGrid(), horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp), contentPadding = PaddingValues(8.dp, 12.dp, 8.dp, 40.dp)) {
-                items(data, key = { it.id }) { JfPoster(it, jf, app, 132.dp) }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TrackList(tracks: List<JfItem>, jf: Jellyfin, app: AppState) {
-    LazyColumn(Modifier.tabReveal(), rememberTabList(), contentPadding = PaddingValues(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 40.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        items(tracks.size) { i ->
-            TrackRow(tracks, i, jf, app, "${i + 1}", listOfNotNull(tracks[i].artists.joinToString().ifBlank { null }, tracks[i].album).joinToString(" · "))
-        }
-    }
-}
-
-@Composable
-fun TrackRow(tracks: List<JfItem>, i: Int, jf: Jellyfin, app: AppState, number: String, detail: String?) {
-    val t = tracks[i]
-    val now = Music.current?.id == t.id
-    Focusable({ if (t.type == "Audio") app.playSongs(tracks, i) else openItem(app, t) }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp),
-        color = if (now) Hud.sel else Hud.card.copy(alpha = 0f), scaleOnFocus = 1.01f, edge = false,
-        onLongClick = { app.menu = libraryMenu(app, t) }) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(34.dp)) { if (now) PlayingBars(Music.playing, color = if (Hud.look.light) Hud.onSel else Hud.prog) else Text(number, style = Hud.data) }
-            Column(Modifier.weight(1f)) {
-                Text(t.name, style = Hud.label.copy(color = if (now) Hud.onSel else Hud.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                if (!detail.isNullOrBlank()) Text(detail, style = Hud.data.copy(color = if (now) Hud.onSel else Hud.sub), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
-            if (t.favorite) Icon(Icons.Default.Favorite, null, tint = Hud.acc, modifier = Modifier.size(16.dp).padding(end = 4.dp))
-            Text(fmtTime(t.runtimeMs), style = Hud.data.copy(color = if (now) Hud.onSel else Hud.sub))
         }
     }
 }

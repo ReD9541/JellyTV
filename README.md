@@ -54,7 +54,8 @@ Everything is in Settings, on the TV:
 | Server | **Name and icon.** They start as your server's own name and its initials. Pick another name, one of 20 icons, or a picture from the web |
 | Display | Three themes (Contract, dark violet; Haruki, cherry blossom; Neutral, quiet greys; the last two by day and night), UI scale, animations |
 | Navigation | Which tabs to show |
-| Playback | Local and remote quality, intro skipping, autoplay next episode, seek interval, music crossfade, volume and autoplay |
+| Playback | Local and remote quality, intro skipping, autoplay next episode, seek interval |
+| Music | Quality, crossfade, even volume, autoplay, private session, playing from other devices, songs to leave out |
 | Audio & subtitles | Audio and subtitle language, subtitle size and background |
 
 The server's own name is set in Jellyfin: Dashboard, General, Server name.

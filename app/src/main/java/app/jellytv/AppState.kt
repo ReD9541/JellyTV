@@ -10,7 +10,13 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.jellytv.data.*
-import app.jellytv.player.Music
+import com.personal.kiku.Api
+import com.personal.kiku.Item
+import com.personal.kiku.Likes
+import com.personal.kiku.tryTo
+import com.personal.kiku.tv.TvMusic
+import app.jellytv.player.item
+import app.jellytv.ui.MusicKit
 import app.jellytv.ui.QuickMenu
 import app.jellytv.ui.forgetTabs
 
@@ -28,7 +34,8 @@ sealed interface Screen {
     data class SeerrBrowse(val kind: String, val type: String, val id: Int, val name: String) : Screen
     data class JfPerson(val id: String, val name: String) : Screen
     data class Video(val itemId: String, val startMs: Long, val queue: List<String> = emptyList()) : Screen
-    data object NowPlaying : Screen
+    /** A page of the music section, which KikuEngine draws. */
+    data class Music(val place: com.personal.kiku.tv.Place) : Screen
     data object Settings : Screen
 }
 
@@ -102,7 +109,14 @@ class AppState(ctx: Context) {
         toastEnds?.cancel()
         toastEnds = scope.launch { delay(3500); toast = null }
     }
-    init { Music.onError = ::say }
+
+    /** The music section: its tab, pages, player and menus. */
+    val music = TvMusic(MusicKit(this))
+    /** Plays a song, or opens the page of an album, artist or playlist. */
+    fun openMusic(it: JfItem) = if (it.type == "Audio") withSong(it) { s -> music.play(listOf(s), from = s.album) } else music.open(it.item())
+    fun holdMusic(it: JfItem) = if (it.type == "Audio") withSong(it) { s -> music.menu(s) } else music.menu(it.item())
+    /** The engine knows more about a song than this app's own lists do. */
+    private fun withSong(it: JfItem, then: (Item) -> Unit) = music.tryTo { Api.byIds(listOf(it.id)).firstOrNull()?.let(then) }
 
     /** Does something on a server, says how it went, and refreshes what's on screen. Finishes even if you leave the page. */
     fun run(done: String?, block: suspend () -> Unit) {
@@ -150,22 +164,6 @@ class AppState(ctx: Context) {
         run("Requested ${t.title}") { s.request(t, seasons) }
     }
 
-    fun playAlbum(it: JfItem, shuffled: Boolean) {
-        val j = jf ?: return
-        scope.launch {
-            val tracks = attempt { j.tracks(it.id, it.type) }.getOrDefault(emptyList())
-            if (jf === j) playSongs(if (shuffled) tracks.shuffled() else tracks)
-        }
-    }
-
-    /** Plays the songs in a list from [start] on. Playlists can also hold videos, which the music player leaves out. */
-    fun playSongs(list: List<JfItem>, start: Int = 0) {
-        val songs = list.filter { it.type == "Audio" }
-        if (songs.isEmpty()) return say("Nothing to play here")
-        Music.play(songs, songs.indexOf(list.getOrNull(start)).coerceAtLeast(0))
-        go(Screen.NowPlaying)
-    }
-
     /** Opens the Jellyfin page of something Jellyseerr says is available. */
     fun openInLibrary(title: String, type: String, tmdbId: Int) {
         prefs.opened += "$type$tmdbId"
@@ -195,7 +193,8 @@ class AppState(ctx: Context) {
                 }
             }.onSuccess {
                 say("Deleted ${target.name}")
-                stack.removeAll { it is Screen.JfDetail && it.id == target.id }
+                stack.removeAll { it is Screen.JfDetail && it.id == target.id || it is Screen.Music && it.place.item?.id == target.id }
+                Likes.changed()
                 dataVersion++
             }.onFailure { say("Delete failed: ${it.message}") }
         }
@@ -294,7 +293,7 @@ class AppState(ctx: Context) {
 
     fun signOut() {
         com.personal.kiku.Store.leave()
-        menu = null; seasonsOf = null; confirmDelete = null
+        music.close(); menu = null; seasonsOf = null; confirmDelete = null
         forgetTabs()
         seerrJob?.cancel()
         pickedQuality = null; pictureShape = "Default"

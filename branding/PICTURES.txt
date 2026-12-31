@@ -5,3 +5,6 @@ Pictures placed here are built into the app:
   drawable/banner.png              the picture on the TV's home screen (640 x 360)
 
 Make the drawable folder yourself if you need it. Skip any you don't want to change.
+
+Files in branding/assets are built in as well. explicit.txt there, with one song id per line, adds the
+Explicit songs switch to Settings, Music.

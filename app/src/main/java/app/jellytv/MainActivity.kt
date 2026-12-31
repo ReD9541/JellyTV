@@ -27,6 +27,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalConfiguration
 import app.jellytv.player.Music
+import com.personal.kiku.Connect
+import com.personal.kiku.Deck
+import com.personal.kiku.tv.Page
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
@@ -69,6 +72,8 @@ class MainActivity : ComponentActivity() {
                         CompositionLocalProvider(LocalTyping provides { field = it }) { Router(app) }
                     }
                     AppDialogs(app)
+                    app.music.Watch()
+                    app.music.Windows()
                     // After four quiet minutes, unless a video is on.
                     LaunchedEffect(Unit) {
                         while (true) { delay(5000); if (app.screen is Screen.Video) Idle.touch() else if (Idle.ms > REST_AFTER) resting = true }
@@ -86,7 +91,8 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Time spent in another app isn't quiet time in this one. */
-    override fun onStart() { super.onStart(); Idle.touch(); resting = false; app.keepSeerr() }
+    override fun onStart() { super.onStart(); Idle.touch(); resting = false; app.keepSeerr(); Connect.screens++ }
+    override fun onStop() { super.onStop(); Connect.screens-- }
 
     /** Media keys on the remote (play/pause etc.) drive music when no video is on screen. */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
@@ -95,13 +101,13 @@ class MainActivity : ComponentActivity() {
         // The press that wakes the screen does nothing else.
         if (resting) { resting = false; waking = true }
         if (waking) { if (event.action == KeyEvent.ACTION_UP) waking = false; return true }
-        if (event.action == KeyEvent.ACTION_DOWN && app.screen !is Screen.Video && Music.active) {
+        if (event.action == KeyEvent.ACTION_DOWN && app.screen !is Screen.Video && Deck.current != null) {
             when (event.keyCode) {
-                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (event.repeatCount == 0) Music.toggle(); return true }
-                KeyEvent.KEYCODE_MEDIA_PLAY -> { Music.resume(); return true }
-                KeyEvent.KEYCODE_MEDIA_PAUSE -> { Music.pause(); return true }
-                KeyEvent.KEYCODE_MEDIA_NEXT -> { if (event.repeatCount == 0) Music.next(); return true }
-                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { if (event.repeatCount == 0) Music.prev(); return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> { if (event.repeatCount == 0) Deck.toggle(); return true }
+                KeyEvent.KEYCODE_MEDIA_PLAY -> { if (!Deck.playing) Deck.toggle(); return true }
+                KeyEvent.KEYCODE_MEDIA_PAUSE -> { if (Deck.playing) Deck.toggle(); return true }
+                KeyEvent.KEYCODE_MEDIA_NEXT -> { if (event.repeatCount == 0) Deck.next(); return true }
+                KeyEvent.KEYCODE_MEDIA_PREVIOUS -> { if (event.repeatCount == 0) Deck.prev(); return true }
             }
         }
         return super.dispatchKeyEvent(event)
@@ -155,7 +161,7 @@ private fun Page(s: Screen) {
         is Screen.SeerrBrowse -> key(s) { SeerrBrowseScreen(s) }
         is Screen.JfPerson -> key(s) { JfPersonScreen(s.id, s.name) }
         is Screen.Video -> Unit
-        Screen.NowPlaying -> NowPlayingScreen()
+        is Screen.Music -> LocalApp.current.music.Page(s.place)
         Screen.Settings -> SettingsScreen()
     }
 }

@@ -1,6 +1,8 @@
 package app.jellytv.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -24,7 +26,6 @@ import app.jellytv.AppState
 import app.jellytv.Screen
 import app.jellytv.data.JfItem
 import app.jellytv.data.SeerrTitle
-import app.jellytv.player.Music
 
 class MenuAction(val label: String, val danger: Boolean = false, val run: () -> Unit)
 class QuickMenu(val title: String, val detail: String?, val image: String?, val actions: List<MenuAction>)
@@ -56,7 +57,7 @@ fun AppDialogs(app: AppState) {
         val first = remember(m) { FocusRequester() }
         LaunchedEffect(m) { delay(60); first.grab() }
         TvDialog({ app.menu = null }) {
-            Panel(Modifier.reveal(fromScale = .94f).width(340.dp), pad = 16.dp) {
+            Panel(Modifier.reveal(fromScale = .94f).width(340.dp).heightIn(max = 500.dp), pad = 16.dp) {
                 Row(Modifier.padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (m.image != null) {
                         AsyncImage(m.image, null, Modifier.size(48.dp).clip(RoundedCornerShape(8.dp)).background(artBrush()), contentScale = ContentScale.Crop)
@@ -67,13 +68,13 @@ fun AppDialogs(app: AppState) {
                         if (!m.detail.isNullOrBlank()) Text(m.detail, style = Hud.data, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-                m.actions.forEachIndexed { i, a ->
+                Column(Modifier.verticalScroll(rememberScrollState()).padding(4.dp)) { m.actions.forEachIndexed { i, a ->
                     Focusable({ app.menu = null; a.run() }, Modifier.fillMaxWidth(), RoundedCornerShape(12.dp),
                         color = Hud.card.copy(alpha = 0f), focusRequester = if (i == 0) first else null, scaleOnFocus = 1.01f, edge = false) {
                         Text(a.label, style = Hud.label.copy(color = if (a.danger) Hud.bad else Hud.ink),
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
                     }
-                }
+                } }
             }
         }
     }
@@ -103,31 +104,21 @@ fun libraryMenu(app: AppState, it: JfItem): QuickMenu? {
                 } else add(MenuAction("Play") { app.go(Screen.Video(it.id, 0)) })
             }
             "Series" -> add(MenuAction("Play next episode") { app.playNextEpisode(it.id) })
-            "MusicAlbum", "Playlist" -> {
-                add(MenuAction("Play") { app.playAlbum(it, false) })
-                add(MenuAction("Shuffle") { app.playAlbum(it, true) })
-            }
-            "Audio" -> {
-                add(MenuAction("Play") { Music.play(listOf(it)); app.go(Screen.NowPlaying) })
-                add(MenuAction("Play next") { Music.add(it, next = true); app.say("${it.name} plays next") })
-                add(MenuAction("Add to queue") { Music.add(it, next = false); app.say("Added ${it.name}") })
-            }
         }
         if (it.type in setOf("Movie", "Episode", "Video", "Series", "Season"))
             add(MenuAction(if (it.played) "Mark unwatched" else "Mark watched") {
                 changed(if (it.played) "Marked unwatched" else "Marked watched") { jf.setPlayed(it.id, !it.played) }
             })
         if (it.type == "Episode" && it.seriesId != null) add(MenuAction("Mark watched up to here") { app.watchedUpTo(it) })
-        // Hearted films and shows are My list; for music a heart is just a like.
+        // Hearted films and shows are My list.
         val listed = it.type in setOf("Movie", "Series")
         val off = if (listed) "Remove from My list" else "Unlike"
         val on = if (listed) "Add to My list" else "Like"
         if (it.type != "Episode") add(MenuAction(if (it.favorite) off else on) {
-            changed(if (listed) (if (it.favorite) "Removed from My list" else "Added to My list") else if (it.favorite) "Unliked" else "Liked") { jf.setFavorite(it.id, !it.favorite); Music.liked(it.id, !it.favorite) }
+            changed(if (listed) (if (it.favorite) "Removed from My list" else "Added to My list") else if (it.favorite) "Unliked" else "Liked") { jf.setFavorite(it.id, !it.favorite) }
         })
-        if (it.type != "Audio") add(MenuAction("Open its page") { app.go(Screen.JfDetail(it.id)) })
+        add(MenuAction("Open its page") { app.go(Screen.JfDetail(it.id)) })
         if (it.type == "Episode" && it.seriesId != null) add(MenuAction("Open the show") { app.go(Screen.JfDetail(it.seriesId)) })
-        if (it.type == "Audio" && it.albumId != null) add(MenuAction("Open the album") { app.go(Screen.JfDetail(it.albumId)) })
         if (app.profile?.canDelete == true && it.type in DELETABLE) add(MenuAction("Delete", danger = true) { app.confirmDelete = it })
     }
     val detail = if (it.type == "Episode") listOfNotNull(it.epCode(), it.name).joinToString(" · ") else it.subtitle

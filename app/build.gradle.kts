@@ -22,8 +22,8 @@ android {
         applicationId = brand("applicationId", "app.jellytv")
         minSdk = 26          // Chromecast with Google TV runs Android 10+ (API 29+)
         targetSdk = 35
-        versionCode = 11
-        versionName = "1.5.0"
+        versionCode = 12
+        versionName = "1.6.0"
         manifestPlaceholders["appName"] = brand("appName", "JellyTV")
         fun text(name: String, value: String) = buildConfigField("String", name, "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\"")
         text("APP_NAME", brand("appName", "JellyTV"))
@@ -52,10 +52,12 @@ android {
     // Pictures in branding/res replace the ones in the project.
     sourceSets.getByName("release").res.srcDir(File(brandDir, "res"))
     sourceSets.getByName("debug").res.srcDir(File(brandDir, "res"))
+    // Files in branding/assets come along too, such as explicit.txt: ids of explicit songs, one per line, for the Explicit songs setting.
+    sourceSets.getByName("main").assets.srcDir(File(brandDir, "assets"))
 }
 
 dependencies {
-    implementation("com.personal.kiku:engine") // Plays the music; see settings.gradle.kts.
+    implementation("com.personal.kiku:tv") // The music section; see settings.gradle.kts.
 
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")
     implementation(composeBom)
