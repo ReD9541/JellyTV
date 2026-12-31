@@ -236,21 +236,6 @@ class Jellyfin(val base: String, private val deviceId: String, var token: String
     suspend fun children(parentId: String, sort: String = "ParentIndexNumber,IndexNumber,SortName"): List<JfItem> =
         items(q("userId" to userId, "parentId" to parentId, "sortBy" to sort, "fields" to fields))
 
-    /** The songs of an album or playlist. A playlist keeps its own order. */
-    suspend fun tracks(id: String, type: String): List<JfItem> =
-        (if (type == "Playlist") list("/Playlists/$id/Items?" + q("userId" to userId, "fields" to fields)) else children(id))
-
-    suspend fun albumsByArtist(artistId: String): List<JfItem> =
-        items(q("userId" to userId, "albumArtistIds" to artistId, "includeItemTypes" to "MusicAlbum",
-            "recursive" to true, "sortBy" to "ProductionYear,SortName", "sortOrder" to "Descending", "fields" to fields))
-
-    suspend fun artists(): List<JfItem> =
-        list("/Artists/AlbumArtists?" + q("userId" to userId, "sortBy" to "SortName", "fields" to gridFields))
-
-    suspend fun instantMix(id: String): List<JfItem> =
-        get("/Items/$id/InstantMix?" + q("userId" to userId, "limit" to 60)).obj()
-            .optJSONArray("Items").objs().map(JfItem::from)
-
     suspend fun search(term: String): List<JfItem> =
         items(q("userId" to userId, "searchTerm" to term, "recursive" to true, "limit" to 60, "fields" to fields,
             "includeItemTypes" to "Movie,Series,Episode,MusicAlbum,Audio,MusicArtist"))
@@ -374,11 +359,6 @@ class Jellyfin(val base: String, private val deviceId: String, var token: String
     private fun progressBody(itemId: String, ms: Long, session: String?, paused: Boolean) = JSONObject()
         .put("ItemId", itemId).put("PositionTicks", ms * 10_000).put("IsPaused", paused)
         .apply { session?.let { put("PlaySessionId", it) } }
-
-    suspend fun lyrics(itemId: String): List<Pair<Long?, String>> = attempt {
-        get("/Audio/$itemId/Lyrics").obj().optJSONArray("Lyrics").objs()
-            .map { (if (it.has("Start")) it.optLong("Start") / 10_000 else null) to it.optString("Text") }
-    }.getOrDefault(emptyList())
 
     /** Chapter markers for the seek bar. */
     suspend fun chapters(itemId: String): List<Pair<Long, String>> = attempt {

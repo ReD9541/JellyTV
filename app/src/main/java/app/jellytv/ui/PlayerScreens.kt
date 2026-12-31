@@ -4,13 +4,10 @@ import app.jellytv.data.pickSubtitle
 import app.jellytv.data.resumeAt
 import app.jellytv.data.sameLang
 import app.jellytv.data.subtitleMode
-import app.jellytv.data.SubTrack
 import app.jellytv.data.QUALITIES
 import android.view.KeyEvent as AKey
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -61,13 +58,12 @@ import app.jellytv.Screen
 import app.jellytv.data.JfItem
 import app.jellytv.data.StreamInfo
 import app.jellytv.data.attempt
-import app.jellytv.player.Music
 import java.text.SimpleDateFormat
 import java.util.*
 
 /** A focusable seek bar: ◀ ▶ move it one [step] at a time, faster when held. */
 @Composable
-private fun SeekBar(pos: Long, dur: Long, step: Long, onStep: (by: Long) -> Unit, onRelease: () -> Unit = {}, chapters: List<Long> = emptyList(),
+internal fun SeekBar(pos: Long, dur: Long, step: Long, onStep: (by: Long) -> Unit, onRelease: () -> Unit = {}, chapters: List<Long> = emptyList(),
                     modifier: Modifier = Modifier, height: Int = 6) {
     val src = remember { MutableInteractionSource() }
     val focused by src.collectIsFocusedAsState()
@@ -265,7 +261,7 @@ fun VideoScreen(s: Screen.Video) {
         reload()
     }
     LaunchedEffect(Unit) {
-        Music.pause()
+        com.personal.kiku.Playback.pause()
         item = attempt { jf.item(s.itemId) }.getOrNull()
         launch { chapters = jf.chapters(s.itemId) }
         launch { intro = jf.segment(s.itemId, "Intro") }
@@ -611,7 +607,7 @@ private const val SIDE_SUB = "side-sub"
 @Composable
 fun ListPicker(title: String, options: List<Pair<String, () -> Unit>>, selected: Int, onClose: () -> Unit) {
     val frs = remember(options.size) { List(options.size) { FocusRequester() } }
-    LaunchedEffect(Unit) { delay(60); frs.getOrNull(selected)?.grab() }
+    LaunchedEffect(Unit) { delay(60); frs.getOrNull(selected.coerceAtLeast(0))?.grab() }
     TvDialog(onClose) {
         Panel(Modifier.reveal(fromScale = .94f).width(400.dp).heightIn(max = 440.dp)) {
             SectionTitle(title)
@@ -623,113 +619,6 @@ fun ListPicker(title: String, options: List<Pair<String, () -> Unit>>, selected:
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
-            }
-        }
-    }
-}
-
-// ---------------------------------------------------------------- music: now playing
-
-@Composable
-fun NowPlayingScreen() {
-    val app = LocalApp.current
-    val jf = app.jf ?: return
-    val t = Music.current
-    var panel by remember { mutableStateOf("next") }
-    val playFr = remember { FocusRequester() }
-    var fav by remember(t?.id) { mutableStateOf(t?.favorite == true) }
-    val (lyrics) = rememberLoad(t?.id) { t?.let { jf.lyrics(it.id) } ?: emptyList() }
-    val showing = LocalShowing.current
-    if (t == null) { LaunchedEffect(showing) { if (showing) app.back() }; return }
-
-    Box(Modifier.fillMaxSize().then(if (Hud.look.plainStyle) Modifier else Modifier.background(Brush.linearGradient(listOf(Color(0xFF0C2A33), Hud.bg, Color(0xFF2A1F44))))).keepFocus(playFr)) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 32.dp, vertical = 18.dp)) {
-            Row(Modifier.weight(1f).padding(top = 6.dp)) {
-                // artwork + title
-                Column(Modifier.weight(1f).padding(start = 60.dp, end = 30.dp), verticalArrangement = Arrangement.Center) {
-                    Box(Modifier.weight(1f, false).aspectRatio(1f).clip(RoundedCornerShape(Hud.look.radius))
-                        .background(artBrush())) {
-                        Icon(Icons.Default.MusicNote, null, tint = Hud.sub, modifier = Modifier.align(Alignment.Center).size(64.dp))
-                        Crossfade(jf.image(t, height = 720), animationSpec = tween(500), label = "art") { url ->
-                            if (url != null) AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                        }
-                    }
-                    Spacer(Modifier.height(14.dp))
-                    Text(t.name, style = Hud.h1, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(t.artists.joinToString(), style = Hud.text.copy(fontSize = 17.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(listOfNotNull(t.album, t.year?.toString()).joinToString(" · "), style = Hud.data, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                // queue / lyrics panel
-                Panel(Modifier.weight(1.1f).fillMaxHeight(), pad = 14.dp) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(if (panel == "lyrics") "Lyrics" else "Up next", style = Hud.h2)
-                        Spacer(Modifier.weight(1f))
-                        Pill("Clear queue", { Music.stop(); app.back() })
-                    }
-                    val left = Music.queue.drop(Music.index).sumOf { it.runtimeMs } - Music.positionMs
-                    if (panel == "next") Text("${Music.queue.size} songs, ${fmtRuntime(left)} left, ends about " +
-                        SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(System.currentTimeMillis() + left)),
-                        style = Hud.data, modifier = Modifier.padding(vertical = 10.dp))
-                    if (panel == "next") {
-                        val st = rememberLazyListState(Music.index)
-                        LazyColumn(state = st, contentPadding = PaddingValues(6.dp)) {
-                            itemsIndexed(Music.queue) { i, q ->
-                                val now = i == Music.index
-                                Focusable({ Music.jumpTo(i) }, Modifier.fillMaxWidth(), RoundedCornerShape(10.dp),
-                                    color = if (now) Hud.sel else Hud.card.copy(alpha = 0f), scaleOnFocus = 1.01f, edge = false,
-                                    onLongClick = { app.menu = libraryMenu(app, q) }) {
-                                    Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(Modifier.width(30.dp)) { if (now) PlayingBars(Music.playing, color = if (Hud.look.light) Hud.onSel else Hud.prog) else Text("${i - Music.index}", style = Hud.data) }
-                                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)).background(Hud.high)) {
-                                            jf.image(q, height = 120)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-                                        }
-                                        Spacer(Modifier.width(12.dp))
-                                        Column(Modifier.weight(1f)) {
-                                            Text(q.name, style = Hud.label.copy(color = if (now) Hud.onSel else Hud.ink), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                            Text(q.artists.joinToString(), style = Hud.data.copy(color = if (now) Hud.onSel else Hud.sub), maxLines = 1)
-                                        }
-                                        Text(fmtTime(q.runtimeMs), style = Hud.data.copy(color = if (now) Hud.onSel else Hud.sub))
-                                    }
-                                }
-                            }
-                        }
-                    } else {
-                        val lines = lyrics.orEmpty()
-                        if (lines.isEmpty()) Text("No lyrics for this song", style = Hud.text)
-                        else {
-                            val cur = lines.indexOfLast { (s, _) -> s != null && s <= Music.positionMs }
-                            val st = rememberLazyListState()
-                            LaunchedEffect(cur) { if (cur > 2) st.animateScrollToItem(cur - 2) }
-                            LazyColumn(state = st, modifier = Modifier.focusable()) {
-                                itemsIndexed(lines) { i, (_, text) ->
-                                    Text(text, style = Hud.h2.copy(fontSize = 19.sp, color = if (i == cur) Hud.acc else Hud.sub),
-                                        modifier = Modifier.padding(vertical = 4.dp))
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            // seek + controls
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 12.dp)) {
-                Text(fmtTime(Music.positionMs), style = Hud.data.copy(color = Hud.ink))
-                SeekBar(Music.positionMs, Music.durationMs, 10_000, { Music.seekBy(it) }, modifier = Modifier.weight(1f).padding(horizontal = 14.dp), height = 5)
-                Text(fmtTime(Music.durationMs), style = Hud.data.copy(color = Hud.ink))
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterHorizontally)) {
-                RoundIcon(if (fav) Icons.Default.Favorite else Icons.Default.FavoriteBorder, if (fav) "Remove from favourites" else "Add to favourites", {
-                    val on = !fav; fav = on; app.run(null) { jf.setFavorite(t.id, on); Music.liked(t.id, on) }
-                }, tint = Hud.acc)
-                RoundIcon(Icons.Default.Shuffle, if (Music.shuffle) "Shuffle, on" else "Shuffle, off", { Music.toggleShuffle() }, tint = Hud.sub, active = Music.shuffle)
-                RoundIcon(Icons.Default.SkipPrevious, "Previous song", { Music.prev() }, size = 54.dp)
-                RoundIcon(if (Music.playing) Icons.Default.Pause else Icons.Default.PlayArrow, if (Music.playing) "Pause" else "Play", { Music.toggle() }, size = 68.dp, big = true, focusRequester = playFr)
-                RoundIcon(Icons.Default.SkipNext, "Next song", { Music.next() }, size = 54.dp)
-                RoundIcon(if (Music.repeat == Player.REPEAT_MODE_ONE) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                    when (Music.repeat) { Player.REPEAT_MODE_ONE -> "Repeat one song"; Player.REPEAT_MODE_ALL -> "Repeat all"; else -> "Repeat, off" }, { Music.cycleRepeat() },
-                    tint = Hud.sub, active = Music.repeat != Player.REPEAT_MODE_OFF)
-                RoundIcon(Icons.Default.Lyrics, if (panel == "lyrics") "Show up next" else "Show lyrics", { panel = if (panel == "lyrics") "next" else "lyrics" }, tint = Hud.sub, active = panel == "lyrics")
-                Pill(Music.sleepMinutes?.let { "Sleep in $it min" } ?: "Sleep timer", { Music.cycleSleep() }, icon = Icons.Default.Bedtime, active = Music.sleepMinutes != null)
             }
         }
     }

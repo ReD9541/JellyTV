@@ -2,7 +2,6 @@ package app.jellytv.ui
 
 import android.os.Build
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -38,13 +37,13 @@ import app.jellytv.AppState
 import app.jellytv.BuildConfig
 import app.jellytv.LocalApp
 import app.jellytv.Screen
-import com.personal.kiku.Store as MusicStore
+import com.personal.kiku.options
 import app.jellytv.data.DeviceProfiles
 import app.jellytv.data.QUALITIES
 
 private class Choice(val title: String, val labels: List<String>, val selected: Int, val pick: (Int) -> Unit)
 
-private val SECTIONS = listOf("Display", "Server", "Navigation", "Playback", "Audio & subtitles", "Account", "Network", "About")
+private val SECTIONS = listOf("Display", "Server", "Navigation", "Playback", "Music", "Audio & subtitles", "Account", "Network", "About")
 
 /**
  * Sections on the left, shown as you move over them; ▶ goes in and ◀ or Back comes out.
@@ -176,14 +175,17 @@ fun SettingsScreen() {
                             row { Pick("Intro skipping", "Requires Jellyfin intro markers", listOf("button" to "Show button", "auto" to "Automatic", "off" to "Off"), prefs.intro) { prefs.intro = it } }
                             row { Pick("Autoplay next episode", "Triggered at credits", listOf("countdown" to "Countdown", "ask" to "Ask", "off" to "Off"), prefs.next) { prefs.next = it } }
                             row { Pick("Seek interval", "D-pad left/right", listOf(10 to "10 s", 30 to "30 s"), prefs.skipSeconds) { prefs.skipSeconds = it } }
-                            row { Pick("Music crossfade", "Not between songs of the same album", listOf(0, 2, 4, 6, 8, 12).map { it to if (it == 0) "Off" else "$it s" }, MusicStore.crossfade, MusicStore::useCrossfade) }
-                            row { Pick("Normalise music volume", "Uses the loudness Jellyfin measured", onOff, MusicStore.level) { MusicStore.useLevel(it); com.personal.kiku.Playback.applyLevel() } }
-                            row { Pick("Autoplay similar songs", "Triggered at the last song in the queue", onOff, MusicStore.endless, MusicStore::useEndless) }
                             DeviceProfiles.caps?.let { c ->
                                 row { Row1("Supported codecs", "${c.videoCodecs.joinToString()} up to ${c.maxWidth}×${c.maxHeight}\nAudio: ${c.audioCodecs.joinToString()}") }
                             }
                         }
-                        4 -> {
+                        // The engine decides which there are, so a new one shows up here by itself.
+                        4 -> options().forEach { o ->
+                            row { Row1(o.name, o.about, o.choices.getOrNull(o.at)?.first ?: "Custom", more = o.choices.size > 2) {
+                                if (o.choices.size == 2) o.choices[1 - o.at].second() else choice = Choice(o.name, o.choices.map { it.first }, o.at) { o.choices[it].second() }
+                            } }
+                        }
+                        5 -> {
                             row { Pick("Audio language", "Original: default track", listOf("original" to "Original") + LANGUAGES, prefs.audio) { prefs.audio = it } }
                             row { Pick("Subtitle language", "Forced: foreign dialogue only",
                                 listOf("off" to "Off", "forced" to "Forced") + LANGUAGES, prefs.subs) { prefs.subs = it } }
@@ -199,7 +201,7 @@ fun SettingsScreen() {
                             }
                             row { Text("Image-based subtitles (PGS) keep their own size and style.", style = Hud.data) }
                         }
-                        5 -> {
+                        6 -> {
                             row {
                                 Panel(Modifier.fillMaxWidth(), pad = 16.dp) {
                                     Text(app.profile?.name ?: "", style = Hud.h2)
@@ -211,7 +213,7 @@ fun SettingsScreen() {
                             row { Row1("Change PIN", "4-digit profile lock") { app.profile?.let { app.go(Screen.PinCreate(it.id)) } } }
                             row { Row1("Sign out", "Deletes the saved session and PIN", danger = true) { forget = true } }
                         }
-                        6 -> {
+                        7 -> {
                             row {
                                 Panel(Modifier.fillMaxWidth(), pad = 16.dp) {
                                     Server("Jellyfin", app.jfBase, null)
@@ -353,7 +355,7 @@ private fun IconPicker(app: AppState, builtIn: Boolean, close: () -> Unit) {
 
 @OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
 @Composable
-private fun TextDialog(title: String, note: String, start: String, action: String = "Save", password: Boolean = false, onDone: (String) -> Unit, close: () -> Unit) {
+internal fun TextDialog(title: String, note: String, start: String, action: String = "Save", password: Boolean = false, onDone: (String) -> Unit, close: () -> Unit) {
     var text by remember { mutableStateOf(start) }
     val save = remember { FocusRequester() }
     val first = remember { FocusRequester() }

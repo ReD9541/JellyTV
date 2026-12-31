@@ -14,7 +14,8 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import app.jellytv.AppState
-import app.jellytv.player.Music
+import com.personal.kiku.Api
+import com.personal.kiku.Deck
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -37,15 +38,15 @@ fun Screensaver(app: AppState) {
             Column(Modifier.align(Alignment.BottomStart).padding(start = (44 + minute * 37 % 260).dp, bottom = (44 + minute * 23 % 150).dp).reveal()) {
                 Text(SimpleDateFormat("HH:mm", Locale.getDefault()).format(now), style = Hud.dataBig.copy(fontSize = 84.sp, lineHeight = 88.sp))
                 Text(SimpleDateFormat("EEEE d MMMM", Locale.getDefault()).format(now), style = Hud.text.copy(fontSize = 18.sp))
-                Music.current?.let { t ->
+                Deck.current?.let { t ->
                     Row(Modifier.padding(top = 26.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(64.dp).clip(RoundedCornerShape(12.dp)).background(artBrush())) {
-                            app.jf?.image(t, height = 200)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
+                            Api.image(t.imageId, 200, t.tag)?.let { AsyncImage(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
                         }
                         Spacer(Modifier.width(16.dp))
                         Column {
                             Text(t.name, style = Hud.h2)
-                            Text(t.artists.joinToString(), style = Hud.data)
+                            Text(t.artist, style = Hud.data)
                         }
                     }
                 }
