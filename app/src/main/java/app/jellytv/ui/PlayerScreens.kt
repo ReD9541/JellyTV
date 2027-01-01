@@ -1,5 +1,7 @@
 package app.jellytv.ui
 
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.dropWhile
 import app.jellytv.data.pickSubtitle
 import app.jellytv.data.resumeAt
 import app.jellytv.data.sameLang
@@ -262,6 +264,8 @@ fun VideoScreen(s: Screen.Video) {
     }
     LaunchedEffect(Unit) {
         com.personal.kiku.Playback.pause()
+        // Music sent here from another device takes over from the film, which keeps its place.
+        launch { snapshotFlow { com.personal.kiku.Playback.playing }.dropWhile { it }.first { it }; app.back(); app.go(Screen.Music(com.personal.kiku.tv.PLAYER)) }
         item = attempt { jf.item(s.itemId) }.getOrNull()
         launch { chapters = jf.chapters(s.itemId) }
         launch { intro = jf.segment(s.itemId, "Intro") }

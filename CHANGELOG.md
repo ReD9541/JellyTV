@@ -4,6 +4,14 @@ What changed in each version, newest first.
 
 ## [Unreleased]
 
+## [1.7.0] - 2027-01-02
+### Added
+- Songs in the queue and in a playlist can be moved with the remote: hold OK on a song, choose Move, press up or down, then OK.
+### Changed
+- Music engine 1.6.0
+### Fixed
+- Music sent to the TV from another device during a film now opens the player. The film keeps its place.
+
 ## [1.6.1] - 2027-01-01
 ### Changed
 - Music engine 1.5.0

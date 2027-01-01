@@ -73,6 +73,8 @@ The server's own name is set in Jellyfin: Dashboard, General, Server name.
 | Hold OK | More options | Speed |
 | Back | Back, then the tabs, then Home | Leave the video |
 
+To put your queue or a playlist in another order, hold OK on a song, choose **Move**, press ▲ or ▼, then OK.
+
 ## Build your own copy (optional)
 
 You don't need this to use the app. It's for building your own name, icon or address into it.
