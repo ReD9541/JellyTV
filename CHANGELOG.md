@@ -4,6 +4,12 @@ What changed in each version, newest first.
 
 ## [Unreleased]
 
+## [1.6.1] - 2027-01-01
+### Changed
+- Music engine 1.5.0
+- A song no longer gets into a playlist twice, and one that is in a playlist more than once is no longer removed or moved by mistake
+- A music setting changed while the server can't be reached gets to your other devices later, and so does a quality of 192 or 128 kbps
+
 ## [1.6.0] - 2026-12-31
 ### Added
 - The music section now has what Kiku has: a For you page with mixes made for you, recently played and top artists; pages for artists with their story, popular songs and similar artists; genres; and sorting.
